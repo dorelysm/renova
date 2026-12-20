@@ -13,6 +13,7 @@ export async function POST(req: Request) {
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 }); }
   if (typeof b.campanaId !== "string" || !UUID.test(b.campanaId)) return NextResponse.json({ error: "Campaña inválida." }, { status: 400 });
+  if (b.necesidadId != null && b.necesidadId !== "" && (typeof b.necesidadId !== "string" || !UUID.test(b.necesidadId))) return NextResponse.json({ error: "Necesidad inválida." }, { status: 400 });
   const valor = Number(b.valorEstimado);
   const cantidad = b.cantidad === "" || b.cantidad == null ? undefined : Number(b.cantidad);
   try {
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
       categoria: txt(b.categoria),
       cantidad,
       valorEstimado: valor,
+      necesidadId: typeof b.necesidadId === "string" && b.necesidadId ? b.necesidadId : undefined,
       municipio: txt(b.municipio) ?? "",
       municipioCodigo: txt(b.municipioCodigo) || undefined,
       fechaPrevista: txt(b.fechaPrevista) || undefined,

@@ -48,6 +48,8 @@ export type RegistroEspecie = {
   municipioCodigo?: string;
   fechaPrevista?: string; // AAAA-MM-DD
   entregableId?: string;
+  /** Necesidad en especie de la campaña a la que responde (issue #98). Si se indica, el valor sale de su valor unitario. */
+  necesidadId?: string;
 };
 
 export type DonacionEspecie = {
@@ -121,10 +123,10 @@ async function auditar(c: Consulta, usuarioId: string, accion: string, donacionI
 
 /** Registro por un donador verificado, en una campaña publicada o en ejecución (RF-51). Estado inicial: registrada. */
 export async function registrarDonacionEspecie(ex: Ejecutor, usuarioId: string, r: RegistroEspecie): Promise<string> {
-  const descripcion = limpiar(r.descripcion);
-  if (descripcion.length < 3 || descripcion.length > 500) throw new ErrorEspecie("La descripción debe tener entre 3 y 500 caracteres.");
-  const valor = Number(r.valorEstimado);
-  if (!Number.isFinite(valor) || valor <= 0) throw new ErrorEspecie("El valor estimado debe ser mayor que cero.");
+  const descripcionIn = limpiar(r.descripcion);
+  if (descripcionIn.length > 500 || (!r.necesidadId && descripcionIn.length < 3)) throw new ErrorEspecie("La descripción debe tener entre 3 y 500 caracteres.");
+  const valorIn = Number(r.valorEstimado);
+  if (!r.necesidadId && (!Number.isFinite(valorIn) || valorIn <= 0)) throw new ErrorEspecie("El valor estimado debe ser mayor que cero.");
   const cantidad = r.cantidad == null ? 1 : Number(r.cantidad);
   if (!Number.isFinite(cantidad) || cantidad <= 0) throw new ErrorEspecie("La cantidad debe ser mayor que cero.");
   const municipio = limpiar(r.municipio);
@@ -145,11 +147,29 @@ export async function registrarDonacionEspecie(ex: Ejecutor, usuarioId: string, 
       const e = (await c.query("SELECT 1 FROM entregable WHERE id = $1 AND campana_id = $2", [r.entregableId, r.campanaId])).rows[0];
       if (!e) throw new ErrorEspecie("El entregable no pertenece a la campaña.");
     }
+    let descripcion = descripcionIn;
+    let valor = valorIn;
+    if (r.necesidadId) {
+      // La fila de la necesidad se bloquea para que dos donadores no cubran más de lo que falta.
+      const n = (await c.query(
+        "SELECT descripcion, cantidad, valor_unitario FROM necesidad_especie WHERE id = $1 AND campana_id = $2 FOR UPDATE", [r.necesidadId, r.campanaId],
+      )).rows[0];
+      if (!n) throw new ErrorEspecie("La necesidad no pertenece a la campaña.");
+      const usada = Number((await c.query(
+        "SELECT COALESCE(SUM(cantidad), 0) AS t FROM donacion_especie WHERE necesidad_id = $1 AND estado = ANY($2::text[])",
+        [r.necesidadId, ["registrada", "validada", "en_transito", "entregada", "en_uso"]],
+      )).rows[0].t);
+      const disponible = Math.max(0, Number(n.cantidad) - usada);
+      if (disponible <= 0) throw new ErrorEspecie(`«${n.descripcion}» ya está cubierto.`);
+      if (cantidad > disponible) throw new ErrorEspecie(`Solo faltan ${disponible} de «${n.descripcion}».`);
+      valor = cantidad * Number(n.valor_unitario);
+      descripcion = (descripcionIn ? `${n.descripcion} (${descripcionIn})` : String(n.descripcion)).slice(0, 500);
+    }
     const id = String((await c.query(
-      `INSERT INTO donacion_especie (campana_id, donador_id, entregable_id, descripcion, categoria, cantidad, valor_estimado,
+      `INSERT INTO donacion_especie (campana_id, donador_id, entregable_id, necesidad_id, descripcion, categoria, cantidad, valor_estimado,
                                      municipio, municipio_codigo, fecha_prevista, estado)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'registrada') RETURNING id`,
-      [r.campanaId, d.id, r.entregableId ?? null, descripcion, categoria, cantidad, valor, municipio, codigo, r.fechaPrevista ?? null],
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'registrada') RETURNING id`,
+      [r.campanaId, d.id, r.entregableId ?? null, r.necesidadId ?? null, descripcion, categoria, cantidad, valor, municipio, codigo, r.fechaPrevista ?? null],
     )).rows[0].id);
     await c.query("INSERT INTO movimiento_custodia (donacion_id, estado, zona, usuario_id) VALUES ($1,'registrada',$2,$3)", [id, municipio, usuarioId]);
     await auditar(c, usuarioId, "especie:registrada", id);
