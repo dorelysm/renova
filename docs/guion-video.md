@@ -19,7 +19,7 @@
 
 | Tiempo | Pantalla | Voz en off |
 |---|---|---|
-| **0:00–0:30** Problema | Portada de Renova | "Donar a organizaciones pequeñas exige confianza: no se sabe si el dinero llega ni en qué se usa. Según el Programa Mundial de Alimentos, su plataforma Building Blocks evitó gastos duplicados de ayuda con registros anónimos y verificables. Renova aplica esa idea a la donación con trazabilidad: cada aporte queda atado a hitos y a evidencia." |
+| **0:00–0:30** Problema | Portada de Renova | "¿Alguna vez donaste a una organización pequeña y te quedaste preguntando si el dinero llegó y en qué se usó? Hoy casi nadie puede responderlo, ni quien dona ni quien recibe. Vamos a seguir un millón de pesos, de la donación a los tambores que financia. Esto es Renova: cada aporte queda atado a hitos y a evidencia." |
 | **0:30–1:00** Solución | Diagrama del README ("Flujo de la aplicación") | "Reciclando Sonrisas fortalece a grupos locales. Quien completa la formación recibe el Sello Renova en Stellar. Sus campañas se financian con USDC retenido en un escrow de Trustless Work, y solo se libera cuando RS aprueba la evidencia de cada hito." |
 | **1:00–1:50** Habilitación y Sello | RS: `/rs/cursos` → marca el curso pendiente. Grupo: `/grupo/sello` → activa el sello (firma en wallet). RS: `/rs/habilitacion` → aprueba. Luego `/verificar` | "El Colectivo Demo completa su último curso. El grupo activa su sello firmando con su wallet: la plataforma nunca ve claves privadas. RS aprueba y el sello se emite en la red. Cualquiera puede verificarlo aquí, sin cuenta: vigente, con su hash en el explorador." |
 | **1:50–2:30** Campaña y escrow | Grupo: campaña "Tambores y equipo de sonido" (1.000.000 COP, 3 hitos). RS: `/rs/campanas` → aprueba (firma) → publica | "Ritmo y Reciclaje propone comprar tambores y un equipo de sonido: un millón de pesos en tres hitos. RS la revisa, la aprueba y se crea el escrow en testnet, con un release por hito. Se publica con la tasa del día congelada." |
@@ -66,7 +66,6 @@ Si algún paso no aparece en el explorador al instante, esperar a que Horizon lo
 - Todo corre en **Stellar testnet** con USDC de prueba; no hay dinero real.
 - Las donaciones en especie se muestran en el video (registro, custodia, entrega y constancia); además tienen ancla on-chain, probada con pruebas automáticas pero aún no a mano con la wallet real de RS (#56). Decirlo en voz en off si se muestra el ancla. El CSV, el perfil de impacto y la revisión asistida por IA **no están en esta versión** (son opcionales).
 - Del escrow Soroban, el validador de XDR exige que el nombre de la función contenga un fragmento por paso (fondear, aprobar, liberar) y busca los valores esperados entre los argumentos, sin asumir posiciones; no decir en el video que se verifica el nombre exacto de la función.
-- La cifra del PMA es la que publica el propio programa; no la verificamos.
 - Si un paso se grabó con datos precargados (por ejemplo, el sello de Ritmo y Reciclaje es solo una precondición en la base de datos), se dice.
 
 ## Tomas de respaldo
