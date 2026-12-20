@@ -10,7 +10,7 @@ async function Contenido() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
       <h1 className="text-3xl font-bold">Nueva campaña</h1>
-      <FormularioCampana soloLectura={false} inicial={{ titulo: "", descripcion: "", meta: "", presupuesto: "", lineaTematica: "", ods: [], entregables: [""], hitos: [{ descripcion: "", monto: "" }] }} />
+      <FormularioCampana soloLectura={false} inicial={{ titulo: "", descripcion: "", meta: "", presupuesto: "", lineaTematica: "", ods: [], entregables: [""], hitos: [{ descripcion: "", monto: "" }], necesidades: [] }} />
     </main>
   );
 }

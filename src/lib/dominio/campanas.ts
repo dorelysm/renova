@@ -1,5 +1,6 @@
 // Lógica de dominio de campañas (RF-17..RF-26). Funciones puras que reciben un ejecutor
 // {query(sql, params)} sobre UNA sola conexión (cliente de pg o PGlite).
+import type { NecesidadInput } from "./necesidades";
 export type Ejecutor = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export type Estado =
@@ -28,6 +29,8 @@ export type CampanaInput = {
   hitos: { descripcion: string; monto: number }[];
   lineaTematica?: string | null;
   ods?: string[];
+  /** Necesidades en especie (issue #98): lo que se espera recibir como donación en especie. Opcional. */
+  necesidades?: NecesidadInput[];
 };
 
 // SRS v0.3: "rechazada" es devolución con observaciones y el grupo puede editar y reenviar.
@@ -52,6 +55,21 @@ export function grupoPuedeCrearCampanas(estadoHabilitacion: string): boolean {
   return estadoHabilitacion === "habilitado";
 }
 
+export const MAX_NECESIDADES = 30;
+
+export function validarNecesidades(n: NecesidadInput[]): string[] {
+  const e: string[] = [];
+  if (n.length > MAX_NECESIDADES) e.push(`Demasiadas necesidades en especie (máximo ${MAX_NECESIDADES}).`);
+  n.forEach((x, k) => {
+    const p = `La necesidad en especie ${k + 1}`;
+    if (!x.descripcion) e.push(`${p} necesita descripción.`);
+    else if (x.descripcion.length > 200) e.push(`${p} admite hasta 200 caracteres.`);
+    if (!Number.isFinite(x.cantidad) || x.cantidad <= 0) e.push(`${p} necesita una cantidad mayor que cero.`);
+    if (!Number.isFinite(x.valorUnitario) || x.valorUnitario <= 0) e.push(`${p} necesita un valor unitario mayor que cero.`);
+  });
+  return e;
+}
+
 export function normalizar(i: CampanaInput): CampanaInput {
   return {
     titulo: String(i.titulo ?? "").trim(),
@@ -62,6 +80,9 @@ export function normalizar(i: CampanaInput): CampanaInput {
     hitos: (i.hitos ?? []).map((h) => ({ descripcion: String(h.descripcion ?? "").trim(), monto: Number(h.monto) })).filter((h) => h.descripcion || h.monto),
     lineaTematica: String(i.lineaTematica ?? "").trim() || null,
     ods: [...new Set((Array.isArray(i.ods) ? i.ods : []).map((o) => String(o).trim()).filter(Boolean))].sort((a, b) => Number(a) - Number(b)),
+    necesidades: (Array.isArray(i.necesidades) ? i.necesidades : [])
+      .map((n) => ({ descripcion: String(n?.descripcion ?? "").replace(/\s+/g, " ").trim(), cantidad: Number(n?.cantidad), valorUnitario: Number(n?.valorUnitario) }))
+      .filter((n) => n.descripcion || n.cantidad || n.valorUnitario),
   };
 }
 
@@ -77,6 +98,7 @@ export function validarBasico(i: CampanaInput): string[] {
   if (!Number.isFinite(i.presupuesto) || i.presupuesto <= 0) e.push("El presupuesto debe ser un número mayor que cero.");
   if (i.entregables.length > 50 || i.hitos.length > 50) e.push("Demasiados entregables o hitos (máximo 50).");
   if (i.entregables.some((x) => x.length > 500) || i.hitos.some((h) => h.descripcion.length > 500)) e.push("Cada entregable o hito admite hasta 500 caracteres.");
+  e.push(...validarNecesidades(i.necesidades ?? []));
   i.hitos.forEach((h, k) => {
     if (!h.descripcion) e.push(`El hito ${k + 1} necesita descripción.`);
     if (!Number.isFinite(h.monto) || h.monto <= 0) e.push(`El monto del hito ${k + 1} debe ser mayor que cero.`);
@@ -124,7 +146,10 @@ async function conTx<T>(db: Ejecutor, fn: () => Promise<T>): Promise<T> {
 async function reemplazarHijos(db: Ejecutor, campanaId: string, i: CampanaInput) {
   await db.query("DELETE FROM entregable WHERE campana_id = $1", [campanaId]);
   await db.query("DELETE FROM hito WHERE campana_id = $1", [campanaId]);
+  await db.query("DELETE FROM necesidad_especie WHERE campana_id = $1", [campanaId]);
   for (const d of i.entregables) await db.query("INSERT INTO entregable (campana_id, descripcion) VALUES ($1,$2)", [campanaId, d]);
+  let ordenN = 1;
+  for (const n of i.necesidades ?? []) await db.query("INSERT INTO necesidad_especie (campana_id, orden, descripcion, cantidad, valor_unitario) VALUES ($1,$2,$3,$4,$5)", [campanaId, ordenN++, n.descripcion, n.cantidad, n.valorUnitario]);
   let orden = 1;
   for (const h of i.hitos) await db.query("INSERT INTO hito (campana_id, orden, descripcion, monto) VALUES ($1,$2,$3,$4)", [campanaId, orden++, h.descripcion, h.monto]);
 }
@@ -170,8 +195,10 @@ export async function cargarEntrada(db: Ejecutor, campanaId: string): Promise<Ca
   const c = await db.query("SELECT titulo, descripcion, meta, presupuesto, linea_tematica, ods FROM campana WHERE id=$1", [campanaId]);
   const e = await db.query("SELECT descripcion FROM entregable WHERE campana_id=$1 ORDER BY id", [campanaId]);
   const h = await db.query("SELECT descripcion, monto FROM hito WHERE campana_id=$1 ORDER BY orden", [campanaId]);
+  const n = await db.query("SELECT descripcion, cantidad, valor_unitario FROM necesidad_especie WHERE campana_id=$1 ORDER BY orden", [campanaId]);
   const r = c.rows[0];
   return {
+    necesidades: n.rows.map((x) => ({ descripcion: x.descripcion, cantidad: Number(x.cantidad), valorUnitario: Number(x.valor_unitario) })),
     titulo: r.titulo, descripcion: r.descripcion ?? "", meta: Number(r.meta), presupuesto: Number(r.presupuesto),
     lineaTematica: r.linea_tematica ?? null, ods: r.ods ?? [],
     entregables: e.rows.map((x) => x.descripcion),

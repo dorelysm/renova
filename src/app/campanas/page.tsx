@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { listarCampanasPublicas, montoFondeado, type Ejecutor } from "@/lib/dominio/campanas";
 import { pesos } from "@/lib/formato";
+import { necesidadesDeCampana, resumenMeta } from "@/lib/dominio/necesidades";
 import Cargando from "@/components/Cargando";
 import Portada from "@/components/Portada";
 import Etiquetas from "@/components/Etiquetas";
@@ -12,6 +13,7 @@ async function Contenido() {
   await connection();
   const rows = await listarCampanasPublicas(db() as unknown as Ejecutor);
   const fondeos = await Promise.all(rows.map((c) => montoFondeado(db() as unknown as Ejecutor, c.id)));
+  const metas = await Promise.all(rows.map(async (c, i) => resumenMeta(Number(c.presupuesto), fondeos[i], await necesidadesDeCampana(db(), c.id))));
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12">
       <h1 className="text-3xl font-bold">Campañas</h1>
@@ -19,7 +21,8 @@ async function Contenido() {
       {rows.length === 0 && <p className="mt-8 text-slate-600">Aún no hay campañas publicadas.</p>}
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
         {rows.map((c, i) => {
-          const pct = Math.min(100, Math.round((fondeos[i] / Number(c.presupuesto)) * 100));
+          const m = metas[i];
+          const pct = m.porcentaje;
           return (
             <li key={c.id}>
               <Link href={`/campanas/${c.id}`} className="block overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm transition hover:border-emerald-500 hover:shadow-md">
@@ -40,7 +43,7 @@ async function Contenido() {
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} />
                 </div>
-                <p className="mt-1 text-sm text-slate-600">{pesos(fondeos[i])} de {pesos(c.presupuesto)} ({pct}%)</p>
+                <p className="mt-1 text-sm text-slate-600">{pesos(m.cubierto)} de {pesos(m.metaTotal)} ({pct}%){m.especieMeta > 0 ? " · incluye especie" : ""}</p>
                 </div>
               </Link>
             </li>

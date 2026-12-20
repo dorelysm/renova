@@ -22,6 +22,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   if (!c) notFound();
   const ent = (await db().query("SELECT descripcion FROM entregable WHERE campana_id=$1 ORDER BY id", [id])).rows;
   const hit = (await db().query("SELECT descripcion, monto FROM hito WHERE campana_id=$1 ORDER BY orden", [id])).rows;
+  const nec = (await db().query("SELECT descripcion, cantidad, valor_unitario FROM necesidad_especie WHERE campana_id=$1 ORDER BY orden", [id])).rows;
   const hist = (await db().query("SELECT estado_anterior, estado_nuevo, comentario, fecha FROM historial_estado WHERE campana_id=$1 ORDER BY fecha DESC", [id])).rows;
   const obs = c.estado === "rechazada" ? hist.find((h) => h.estado_nuevo === "rechazada" && h.comentario) : null;
   const editable = ESTADOS_EDITABLES.includes(c.estado as Estado);
@@ -46,6 +47,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           id, titulo: c.titulo, descripcion: c.descripcion ?? "", meta: String(Number(c.meta)), presupuesto: String(Number(c.presupuesto)),
           lineaTematica: c.linea_tematica ?? "", ods: c.ods ?? [],
           entregables: ent.length ? ent.map((e) => e.descripcion) : [""],
+          necesidades: nec.map((n) => ({ descripcion: n.descripcion, cantidad: String(Number(n.cantidad)), valorUnitario: String(Number(n.valor_unitario)) })),
           hitos: hit.length ? hit.map((h) => ({ descripcion: h.descripcion, monto: String(Number(h.monto)) })) : [{ descripcion: "", monto: "" }],
         }}
       />

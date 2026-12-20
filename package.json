@@ -38,7 +38,8 @@
     "test:parametros": "node scripts/test-parametros.mjs",
     "test:seguridad": "node scripts/test-seguridad.mjs",
     "test:transparencia": "node scripts/test-transparencia.mjs",
-    "test:auditoria": "node scripts/test-auditoria.mjs"
+    "test:auditoria": "node scripts/test-auditoria.mjs",
+    "test:necesidades": "node scripts/test-necesidades.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",
