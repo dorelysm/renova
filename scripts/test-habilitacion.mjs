@@ -1,7 +1,7 @@
 // Prueba de la lógica de BD de habilitación con PGlite (la parte Stellar está en test-stellar.mjs).
 import { PGlite } from "@electric-sql/pglite";
 import { migrate, upsertUsuario } from "./lib/db.mjs";
-import { registrarEmision, registrarRevocacion,grupoDeUsuario, selloPublicoPorWallet } from "../src/lib/dominio/habilitacion.ts";
+import { registrarEmision, registrarRevocacion, registrarReemision, emisorDeSello, listarGruposHabilitacion, grupoDeUsuario, selloPublicoPorWallet } from "../src/lib/dominio/habilitacion.ts";
 
 const pg = new PGlite();
 const ex = {
@@ -98,6 +98,46 @@ await check("revocación idempotente", async () => {
   ok(r.revocado === false, "no debía revocar");
   ok((await ex.query("SELECT revocacion_tx_hash FROM sello WHERE grupo_id=$1", [g1])).rows[0].revocacion_tx_hash === "r1", "hash cambió");
   ok(Number((await ex.query("SELECT count(*)::int AS n FROM auditoria WHERE entidad_id=$1 AND accion LIKE 'revocar_sello:%'", [g1])).rows[0].n) === 1, "auditoría duplicada");
+});
+
+// Sello de un emisor anterior (#111): se verifica con el emisor guardado, se reemite y se revoca solo en Renova.
+const u3 = await upsertUsuario(ex, "grupo", W("D"), "G3");
+const g3 = (await ex.query("INSERT INTO grupo (usuario_id, nombre_organizacion, estado_habilitacion) VALUES ($1,'Org 3','listo') RETURNING id", [u3])).rows[0].id;
+await registrarEmision(ex, { grupoId: g3, aprobadoPor: rs, emisor: W("Z"), txHash: "viejo" });
+await check("emisorDeSello devuelve el emisor guardado (y null sin sello)", async () => {
+  ok((await emisorDeSello(ex, W("D"))) === W("Z"), "emisor");
+  ok((await emisorDeSello(ex, W("C"))) === null, "sin sello");
+});
+await check("listarGruposHabilitacion trae el emisor del sello", async () => {
+  const f = (await listarGruposHabilitacion(ex)).find((g) => g.id === g3);
+  ok(f && f.sello_emisor === W("Z"), "sello_emisor");
+});
+await check("reemisión: solo grupos habilitados", async () => {
+  let err = null;
+  try { await registrarReemision(ex, { grupoId: g2, reemitidoPor: rs, emisor: W("A"), txHash: "n0" }); } catch (e) { err = e; }
+  ok(err, "debía fallar");
+});
+await check("reemisión: cambia emisor y hash, deja el sello vigente y audita", async () => {
+  const r = await registrarReemision(ex, { grupoId: g3, reemitidoPor: rs, emisor: W("A"), txHash: "nuevo" });
+  ok(r.reemitido === true, "reemitido");
+  const s = (await ex.query("SELECT emisor, tx_hash, estado FROM sello WHERE grupo_id=$1", [g3])).rows[0];
+  ok(s.emisor === W("A") && s.tx_hash === "nuevo" && s.estado === "vigente", "sello");
+  ok((await emisorDeSello(ex, W("D"))) === W("A"), "emisor nuevo");
+  ok(Number((await ex.query("SELECT count(*)::int AS n FROM auditoria WHERE entidad_id=$1 AND accion = 'reemitir_sello:nuevo'", [g3])).rows[0].n) === 1, "auditoría");
+});
+await check("reemisión idempotente", async () => {
+  const r = await registrarReemision(ex, { grupoId: g3, reemitidoPor: rs, emisor: W("A"), txHash: "nuevo" });
+  ok(r.reemitido === false, "no debía repetir");
+  ok(Number((await ex.query("SELECT count(*)::int AS n FROM auditoria WHERE entidad_id=$1 AND accion LIKE 'reemitir_sello:%'", [g3])).rows[0].n) === 1, "auditoría duplicada");
+});
+await check("revocar solo en Renova: sin hash, queda en la bitácora", async () => {
+  const r = await registrarRevocacion(ex, { grupoId: g3, revocadoPor: rs, motivo: "Emisor anterior sin clave", txHash: null, soloEnRenova: true });
+  ok(r.revocado === true, "revocado");
+  const s = (await ex.query("SELECT estado, revocacion_tx_hash FROM sello WHERE grupo_id=$1", [g3])).rows[0];
+  ok(s.estado === "revocado" && s.revocacion_tx_hash === null, "sello");
+  ok((await ex.query("SELECT estado_habilitacion FROM grupo WHERE id=$1", [g3])).rows[0].estado_habilitacion === "revocado", "grupo");
+  const a = (await ex.query("SELECT accion FROM auditoria WHERE entidad_id=$1 AND accion LIKE 'revocar_sello:%'", [g3])).rows;
+  ok(a.length === 1 && a[0].accion === "revocar_sello:(solo en Renova) Emisor anterior sin clave", "auditoría");
 });
 
 console.log(fallos ? `${fallos} fallos` : "Todo bien");

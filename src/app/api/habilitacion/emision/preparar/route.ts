@@ -1,9 +1,9 @@
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { grupoPorId } from "@/lib/dominio/habilitacion";
+import { grupoPorId, selloDeGrupo } from "@/lib/dominio/habilitacion";
 import { tieneTrustline } from "@/lib/dominio/habilitacion-stellar";
-import { buildEmitirSello, getIssuer } from "@/lib/stellar/sello";
+import { buildEmitirSello, getIssuer, verificarSello } from "@/lib/stellar/sello";
 
 export async function POST(req: Request) {
   await connection();
@@ -14,8 +14,15 @@ export async function POST(req: Request) {
     if (u.wallet !== issuer) return Response.json({ error: "Tu wallet no es la del emisor del sello." }, { status: 403 });
     const g = typeof body?.grupoId === "string" ? await grupoPorId(db(), body.grupoId) : null;
     if (!g) return Response.json({ error: "Grupo no encontrado." }, { status: 404 });
-    if (g.estado_habilitacion !== "listo") {
-      return Response.json({ error: "El grupo no está en estado 'listo'." }, { status: 409 });
+    const reemitir = body?.reemitir === true;
+    if (g.estado_habilitacion !== (reemitir ? "habilitado" : "listo")) {
+      return Response.json({ error: `El grupo no está en estado '${reemitir ? "habilitado" : "listo"}'.` }, { status: 409 });
+    }
+    if (reemitir) {
+      const sello = await selloDeGrupo(db(), g.id);
+      if (sello?.emisor === issuer && (await verificarSello(g.wallet, issuer)).vigente) {
+        return Response.json({ error: "El sello ya figura vigente con el emisor actual." }, { status: 409 });
+      }
     }
     if (!(await tieneTrustline(g.wallet, issuer))) {
       return Response.json({ error: "El grupo aún no activó su sello." }, { status: 409 });

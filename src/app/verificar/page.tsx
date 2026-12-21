@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
-import { selloPublicoPorWallet } from "@/lib/dominio/habilitacion";
+import { emisorDeSello, selloPublicoPorWallet } from "@/lib/dominio/habilitacion";
 import { esWalletValida, verificarSello, type ResultadoSello } from "@/lib/stellar/sello";
 
 type SP = Promise<{ wallet?: string | string[] }>;
@@ -27,7 +27,8 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
       error = "La wallet debe empezar con G y tener 56 caracteres (letras A-Z y números 2-7).";
     } else {
       try {
-        resultado = await verificarSello(wallet);
+        const emisor = await emisorDeSello(db(), wallet).catch(() => null); // el del sello, no necesariamente el actual
+        resultado = await verificarSello(wallet, emisor ?? undefined);
       } catch (e) {
         error = e instanceof Error ? e.message : "No se pudo verificar el sello.";
       }

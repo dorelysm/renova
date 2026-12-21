@@ -110,7 +110,7 @@ Railway (proyecto `renova`): servicio web desde `main`, PostgreSQL y Railway Buc
 ### Wallets y roles
 
 - `SEED_ADMIN_WALLET`: wallet del administrador (también actúa como RS si coincide con `SEED_RS_WALLET`). Al cambiarla, el seed crea el nuevo admin; el anterior sigue existiendo en la base.
-- `SEED_RS_WALLET` (o `RENOVA_ISSUER`): wallet de Reciclando Sonrisas y emisora del Sello Renova. Debe tener la clave disponible para firmar.
+- `SEED_RS_WALLET` (o `RENOVA_ISSUER`): wallet de Reciclando Sonrisas y emisora del Sello Renova. Debe tener la clave disponible para firmar. Si la cambias, los sellos ya emitidos siguen verificándose contra el emisor con que se emitieron; desde `/rs/habilitacion` se pueden reemitir con el emisor nuevo o, si el anterior ya no está disponible, revocar solo en Renova.
 - **Trustline de USDC:** la wallet del grupo (receptor del escrow) y las de los donadores necesitan XLM de prueba y la trustline de USDC (emisor `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`). Sin ella, aprobar una campaña falla con "No se pudo completar la operación con Trustless Work" (el detalle, "receiver sin el activo USDC", solo queda en el log del servidor).
 - Un donador debe estar verificado por RS o el admin para aportar.
 - Guarda la frase de recuperación de cada wallet: sin ella no se recupera la cuenta.

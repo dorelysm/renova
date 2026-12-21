@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { grupoPorId, registrarRevocacion } from "@/lib/dominio/habilitacion";
+import { grupoPorId, registrarRevocacion, selloDeGrupo } from "@/lib/dominio/habilitacion";
 import { validarXdrFirmado } from "@/lib/dominio/habilitacion-stellar";
 import { enviarTransaccion, getIssuer } from "@/lib/stellar/sello";
 
@@ -20,6 +20,10 @@ export async function POST(req: Request) {
     if (!g) return Response.json({ error: "Grupo no encontrado." }, { status: 404 });
     if (g.estado_habilitacion === "revocado") return Response.json({ ok: true, yaRevocado: true });
     if (g.estado_habilitacion !== "habilitado") return Response.json({ error: "El grupo no está en estado 'habilitado'." }, { status: 409 });
+    const sello = await selloDeGrupo(db(), g.id);
+    if (sello && sello.emisor !== issuer) {
+      return Response.json({ error: "Este sello lo emitió otra wallet, no la del emisor actual: no se puede revocar en la red con tu firma." }, { status: 409 });
+    }
     validarXdrFirmado(body?.xdr, "revocacion", { fuente: u.wallet, issuer, grupoWallet: g.wallet });
     const r = await enviarTransaccion(body.xdr);
     const client = await db().connect();

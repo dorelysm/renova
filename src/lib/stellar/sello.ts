@@ -137,7 +137,17 @@ export async function buildEmitirSello(issuer: string, groupWallet: string): Pro
   ]);
 }
 
-/** Revoca el sello: clawback del saldo + desautoriza la trustline. Firma el emisor (RS). */
+/**
+ * Si la trustline del grupo admite clawback. Las trustlines creadas antes de que el emisor activara CLAWBACK_ENABLED
+ * no lo admiten: ahí solo se puede desautorizar (el sello deja de figurar vigente, pero el saldo no se recupera).
+ */
+async function trustlineAdmiteClawback(wallet: string, issuer: string): Promise<boolean> {
+  const a = await getServer().accounts().accountId(wallet).call();
+  const l = a.balances.find((b) => "asset_code" in b && b.asset_code === ASSET_CODE && b.asset_issuer === issuer);
+  return Boolean(l && "is_clawback_enabled" in l && l.is_clawback_enabled);
+}
+
+/** Revoca el sello: clawback del saldo (si la trustline lo admite) + desautoriza la trustline. Firma el emisor (RS). */
 export async function buildRevocarSello(issuer: string, groupWallet: string): Promise<string> {
   exigirWallet(issuer, "del emisor");
   exigirWallet(groupWallet, "del grupo");
@@ -145,7 +155,7 @@ export async function buildRevocarSello(issuer: string, groupWallet: string): Pr
   const src = await cargarOError(issuer, "del emisor");
   const v = await verificarSello(groupWallet, issuer);
   const ops: xdr.Operation[] = [];
-  if (Number(v.balance) > 0) {
+  if (Number(v.balance) > 0 && (await trustlineAdmiteClawback(groupWallet, issuer))) {
     ops.push(Operation.clawback({ asset, from: groupWallet, amount: v.balance }));
   }
   ops.push(Operation.setTrustLineFlags({ trustor: groupWallet, asset, flags: { authorized: false } }));

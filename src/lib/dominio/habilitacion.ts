@@ -13,6 +13,8 @@ export type GrupoHab = {
   estado_habilitacion: string;
   wallet: string;
   aprobado_en: string | null;
+  /** Emisor con el que se emitió el sello del grupo (null si aún no tiene). Solo lo trae `listarGruposHabilitacion`. */
+  sello_emisor?: string | null;
 };
 
 const SELECT_GRUPO = `SELECT g.id, g.usuario_id, g.nombre_organizacion, g.estado_habilitacion, g.aprobado_en, u.wallet
@@ -31,7 +33,9 @@ export async function grupoPorId(ex: Ejecutor, grupoId: string): Promise<GrupoHa
 /** Grupos 'listo' y 'habilitado' para la pantalla de RS. */
 export async function listarGruposHabilitacion(ex: Ejecutor): Promise<GrupoHab[]> {
   const r = await ex.query(
-    `${SELECT_GRUPO} WHERE g.estado_habilitacion IN ('listo','habilitado') ORDER BY g.estado_habilitacion, g.nombre_organizacion`,
+    `SELECT g.id, g.usuario_id, g.nombre_organizacion, g.estado_habilitacion, g.aprobado_en, u.wallet, s.emisor AS sello_emisor
+       FROM grupo g JOIN usuario u ON u.id = g.usuario_id LEFT JOIN sello s ON s.grupo_id = g.id
+      WHERE g.estado_habilitacion IN ('listo','habilitado') ORDER BY g.estado_habilitacion, g.nombre_organizacion`,
   );
   return r.rows;
 }
@@ -44,6 +48,14 @@ export async function selloDeGrupo(ex: Ejecutor, grupoId: string) {
   return (r.rows[0] ?? null) as
     | { asset_code: string; emisor: string; tx_hash: string | null; estado: string; emitido_en: string }
     | null;
+}
+
+/** Emisor con el que se emitió el sello de la wallet (null si no tiene sello). La verificación se hace contra este emisor, no contra el actual. */
+export async function emisorDeSello(ex: Ejecutor, wallet: string): Promise<string | null> {
+  const r = await ex.query(
+    "SELECT s.emisor FROM sello s JOIN grupo g ON g.id = s.grupo_id JOIN usuario u ON u.id = g.usuario_id WHERE u.wallet = $1", [wallet],
+  );
+  return r.rows[0]?.emisor ?? null;
 }
 
 /**
@@ -134,7 +146,7 @@ export async function registrarEmision(
  */
 export async function registrarRevocacion(
   ex: Ejecutor,
-  p: { grupoId: string; revocadoPor: string; motivo: string; txHash: string },
+  p: { grupoId: string; revocadoPor: string; motivo: string; txHash: string | null; soloEnRenova?: boolean },
 ): Promise<{ revocado: boolean }> {
   await ex.query("BEGIN");
   try {
@@ -150,10 +162,54 @@ export async function registrarRevocacion(
     await ex.query("UPDATE sello SET estado = 'revocado', revocacion_tx_hash = $2 WHERE grupo_id = $1", [p.grupoId, p.txHash]);
     await ex.query(
       "INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id) VALUES ($1, $2, 'grupo', $3)",
-      [p.revocadoPor, `revocar_sello:${p.motivo.slice(0, 100)}`, p.grupoId],
+      [p.revocadoPor, `revocar_sello:${p.soloEnRenova ? "(solo en Renova) " : ""}${p.motivo.slice(0, 100)}`, p.grupoId],
     );
     await ex.query("COMMIT");
     return { revocado: true };
+  } catch (e) {
+    try {
+      await ex.query("ROLLBACK");
+    } catch {
+      // no ocultar el error original
+    }
+    throw e;
+  }
+}
+
+/**
+ * Reemite el sello de un grupo ya 'habilitado' con el emisor actual (p. ej. tras cambiar la wallet emisora).
+ * Deja el sello 'vigente' con el nuevo emisor y hash. Idempotente: si ya figura con ese emisor y hash no cambia nada.
+ * Abre su propia transacción: pasar un cliente dedicado.
+ */
+export async function registrarReemision(
+  ex: Ejecutor,
+  p: { grupoId: string; reemitidoPor: string; emisor: string; txHash: string },
+): Promise<{ reemitido: boolean }> {
+  await ex.query("BEGIN");
+  try {
+    const g = await ex.query("SELECT estado_habilitacion FROM grupo WHERE id = $1 FOR UPDATE", [p.grupoId]);
+    const estado = g.rows[0]?.estado_habilitacion as string | undefined;
+    if (!estado) throw new Error("El grupo no existe.");
+    if (estado !== "habilitado") throw new Error("Solo se puede reemitir el sello de un grupo 'habilitado'.");
+    const s = (await ex.query("SELECT emisor, tx_hash FROM sello WHERE grupo_id = $1", [p.grupoId])).rows[0];
+    if (s && s.emisor === p.emisor && s.tx_hash === p.txHash) {
+      await ex.query("COMMIT");
+      return { reemitido: false };
+    }
+    if (s) {
+      await ex.query(
+        "UPDATE sello SET emisor = $2, tx_hash = $3, estado = 'vigente', revocacion_tx_hash = NULL, emitido_en = now() WHERE grupo_id = $1",
+        [p.grupoId, p.emisor, p.txHash],
+      );
+    } else {
+      await ex.query("INSERT INTO sello (grupo_id, asset_code, emisor, tx_hash, estado) VALUES ($1, 'RENOVA', $2, $3, 'vigente')", [p.grupoId, p.emisor, p.txHash]);
+    }
+    await ex.query(
+      "INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id) VALUES ($1, $2, 'grupo', $3)",
+      [p.reemitidoPor, `reemitir_sello:${p.txHash}`, p.grupoId],
+    );
+    await ex.query("COMMIT");
+    return { reemitido: true };
   } catch (e) {
     try {
       await ex.query("ROLLBACK");
