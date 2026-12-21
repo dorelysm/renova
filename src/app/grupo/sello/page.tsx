@@ -28,6 +28,7 @@ async function Contenido() {
     return <Marco><h1 className="text-3xl font-bold">Sello Renova</h1><p className="mt-4 text-slate-600">No tienes un grupo registrado.</p></Marco>;
   }
   const estado = g.estado_habilitacion;
+  const sello = estado === "habilitado" ? await selloDeGrupo(db(), g.id) : null;
   let issuer = "";
   let error: string | null = null;
   let vigente = false;
@@ -36,12 +37,12 @@ async function Contenido() {
     issuer = getIssuer();
     if (estado === "listo" || estado === "habilitado") {
       trustline = await tieneTrustline(u.wallet, issuer);
-      if (estado === "habilitado") vigente = (await verificarSello(u.wallet, issuer)).vigente;
+      // Se verifica contra el emisor con que se emitió el sello, que puede no ser el actual.
+      if (estado === "habilitado") vigente = (await verificarSello(u.wallet, sello?.emisor ?? issuer)).vigente;
     }
   } catch (e) {
     error = e instanceof Error ? e.message : "No se pudo consultar la red Stellar.";
   }
-  const sello = estado === "habilitado" ? await selloDeGrupo(db(), g.id) : null;
 
   if (vigente) {
     const base = process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "");

@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { grupoPorId } from "@/lib/dominio/habilitacion";
+import { grupoPorId, selloDeGrupo } from "@/lib/dominio/habilitacion";
 import { buildRevocarSello, getIssuer } from "@/lib/stellar/sello";
 
 function motivoValido(m: unknown): m is string {
@@ -22,6 +22,10 @@ export async function POST(req: Request) {
     if (!g) return Response.json({ error: "Grupo no encontrado." }, { status: 404 });
     if (g.estado_habilitacion !== "habilitado") {
       return Response.json({ error: "El grupo no está en estado 'habilitado'." }, { status: 409 });
+    }
+    const sello = await selloDeGrupo(db(), g.id);
+    if (sello && sello.emisor !== issuer) {
+      return Response.json({ error: "Este sello lo emitió otra wallet, no la del emisor actual: no se puede revocar en la red con tu firma. Usa «Revocar solo en Renova» o reemítelo con el emisor actual." }, { status: 409 });
     }
     return Response.json({ xdr: await buildRevocarSello(issuer, g.wallet) });
   } catch (e) {

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { ipDe, permitirPeticion } from "@/lib/auth/seguridad";
 import { db } from "@/lib/db";
+import { emisorDeSello } from "@/lib/dominio/habilitacion";
 import { esWalletValida, verificarSello, type ResultadoSello } from "@/lib/stellar/sello";
 
 // Verificación pública del Sello Renova: solo datos públicos de la cadena.
@@ -23,7 +24,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ wallet: string 
   const hit = cache.get(wallet);
   if (hit && hit.hasta > Date.now()) return Response.json(hit.datos);
   try {
-    const datos = await verificarSello(wallet);
+    // Se verifica contra el emisor con que se emitió el sello (puede no ser el actual si se cambió la wallet emisora).
+    const emisor = await emisorDeSello(db(), wallet).catch(() => null);
+    const datos = await verificarSello(wallet, emisor ?? undefined);
     if (cache.size > 500) cache.clear();
     cache.set(wallet, { hasta: Date.now() + TTL_MS, datos });
     return Response.json(datos);

@@ -18,6 +18,7 @@ const FIJAS: Record<string, string> = {
   aprobar_hito_escrow: "Aprobó un hito en el escrow",
   completar_hito: "Marcó un hito como completado en el escrow",
   revocar_sello: "Revocó el Sello Renova",
+  reemitir_sello: "Reemitió el Sello Renova con el emisor actual",
   marcar_curso: "Marcó un curso como completado",
 };
 

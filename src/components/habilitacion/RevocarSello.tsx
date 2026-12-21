@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { firmarConWallet, post } from "./firmar";
 
-export default function RevocarSello({ grupoId, nombre }: { grupoId: string; nombre: string }) {
+/**
+ * Revoca el sello. Normal: dos pasos con la firma del emisor (clawback en la red). Con `soloEnRenova` (sello de un emisor
+ * anterior, cuya clave ya no está disponible): solo se marca revocado en Renova, sin transacción; lo puede hacer RS o admin.
+ */
+export default function RevocarSello({ grupoId, nombre, soloEnRenova = false }: { grupoId: string; nombre: string; soloEnRenova?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -14,14 +18,22 @@ export default function RevocarSello({ grupoId, nombre }: { grupoId: string; nom
 
   async function revocar() {
     if (!motivoOk) return;
-    if (!window.confirm(`¿Revocar el Sello Renova de ${nombre}? Se recuperará el sello y no podrá crear campañas nuevas.`)) return;
+    const aviso = soloEnRenova
+      ? `¿Revocar el Sello Renova de ${nombre} solo en Renova? No se hace ninguna transacción: el sello antiguo sigue en la red, pero la organización deja de figurar como habilitada y no podrá crear campañas nuevas.`
+      : `¿Revocar el Sello Renova de ${nombre}? Se recuperará el sello y no podrá crear campañas nuevas.`;
+    if (!window.confirm(aviso)) return;
     setCargando(true);
     setError(null);
     try {
-      setPaso("Preparando la revocación…");
-      const r = await post("/api/habilitacion/revocacion/preparar", { grupoId, motivo: motivo.trim() });
-      setPaso("Firma la revocación del sello…");
-      await post("/api/habilitacion/revocacion/confirmar", { grupoId, motivo: motivo.trim(), xdr: await firmarConWallet(String(r.xdr)) });
+      if (soloEnRenova) {
+        setPaso("Revocando en Renova…");
+        await post("/api/habilitacion/revocacion/local", { grupoId, motivo: motivo.trim() });
+      } else {
+        setPaso("Preparando la revocación…");
+        const r = await post("/api/habilitacion/revocacion/preparar", { grupoId, motivo: motivo.trim() });
+        setPaso("Firma la revocación del sello…");
+        await post("/api/habilitacion/revocacion/confirmar", { grupoId, motivo: motivo.trim(), xdr: await firmarConWallet(String(r.xdr)) });
+      }
       window.location.reload();
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : "No se completó la revocación.");
@@ -34,7 +46,7 @@ export default function RevocarSello({ grupoId, nombre }: { grupoId: string; nom
   if (!abierto) {
     return (
       <button onClick={() => setAbierto(true)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
-        Revocar sello
+        {soloEnRenova ? "Revocar solo en Renova" : "Revocar sello"}
       </button>
     );
   }
