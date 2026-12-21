@@ -1,11 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAvisoCambios } from "@/lib/useAvisoCambios";
 
 export default function FormularioEvidencia({ hitoId }: { hitoId: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [sucio, setSucio] = useState(false);
+  useAvisoCambios(sucio);
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -20,6 +23,7 @@ export default function FormularioEvidencia({ hitoId }: { hitoId: string }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setError(j.error ?? "No se pudo subir la evidencia."); return; }
       form.reset();
+      setSucio(false);
       router.refresh();
     } catch {
       setError("Error de red. Intenta de nuevo.");
@@ -29,7 +33,7 @@ export default function FormularioEvidencia({ hitoId }: { hitoId: string }) {
   }
 
   return (
-    <form onSubmit={enviar} className="mt-3 space-y-3 rounded-lg border border-slate-200 p-4">
+    <form onSubmit={enviar} onChange={() => setSucio(true)} className="mt-3 space-y-3 rounded-lg border border-slate-200 p-4">
       <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
         Privacidad: no subas fotos con rostros identificables de menores ni datos personales (documentos, teléfonos, direcciones). Desenfoca o recorta antes de subir.
       </p>

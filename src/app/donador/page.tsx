@@ -8,6 +8,8 @@ import { requireRole } from "@/lib/auth/session";
 import { textoCop } from "@/lib/cop";
 import { aportesEnProceso, proyectosDelDonador } from "@/lib/dominio/aportes";
 import Portada from "./Portada";
+import QueSigue from "@/components/QueSigue";
+import { pasosDeDonador } from "@/lib/dominio/siguiente";
 import Cargando from "@/components/Cargando";
 
 const monto = (n: number, m: string) => `${n.toLocaleString("es-CO", { maximumFractionDigits: 2 })} ${m}`;
@@ -26,6 +28,11 @@ async function Contenido() {
     <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
       <h1 className="text-3xl font-bold">Hola, {u.nombre}</h1>
       <p className="mt-2 text-slate-600">Los proyectos que apoyas. Entra a cada uno para ver en qué se usó tu aporte.</p>
+      <QueSigue
+        className="mt-6 max-w-3xl"
+        pasos={pasosDeDonador(proyectos.length, enProceso)}
+        vacio={enProceso.length > 0 ? "Tu aporte está en camino: no tienes nada más que hacer por ahora." : "Todo al día. Entra a un proyecto para ver en qué se usó tu aporte."}
+      />
 
       {enProceso.length > 0 && (
         <section className="mt-8" aria-label="Aportes sin confirmar">

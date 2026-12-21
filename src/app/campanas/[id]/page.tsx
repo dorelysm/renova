@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { montoFondeado, type Ejecutor } from "@/lib/dominio/campanas";
 import { aUsdc, pesos } from "@/lib/formato";
+import { necesidadesDeCampana, resumenMeta } from "@/lib/dominio/necesidades";
 import Cargando from "@/components/Cargando";
 import Portada from "@/components/Portada";
 import Etiquetas from "@/components/Etiquetas";
@@ -28,7 +29,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   const hit = (await db().query("SELECT orden, descripcion, monto FROM hito WHERE campana_id=$1 ORDER BY orden", [id])).rows;
   const fondeado = await montoFondeado(db() as unknown as Ejecutor, id);
   const sesion = await getSession();
-  const pct = Math.min(100, Math.round((fondeado / Number(c.presupuesto)) * 100));
+  const nec = await necesidadesDeCampana(db(), id);
+  const meta = resumenMeta(Number(c.presupuesto), fondeado, nec);
+  const pct = meta.porcentaje;
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
       <Link href="/campanas" className="text-sm text-emerald-700 underline">← Todas las campañas</Link>
@@ -43,19 +46,55 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         {c.estado_habilitacion === "habilitado" && <> · <Link href={`/verificar?wallet=${encodeURIComponent(c.wallet)}`} className="text-emerald-700 underline">Verificar Sello Renova</Link></>}
       </p>
       <Etiquetas linea={c.linea_tematica} ods={c.ods} />
+      <nav aria-label="En esta página" className="mt-4 flex flex-wrap gap-2 text-sm">
+        {[["#avance", "Avance"], ["#entregables", "Entregables"], ...(nec.length ? [["#especie", "En especie"]] : []), ["#hitos", "Hitos"]].map(([h, t]) => (
+          <a key={h} href={h} className="rounded-full border border-emerald-200 px-3 py-1 text-emerald-800 hover:bg-emerald-50">{t}</a>
+        ))}
+        <Link href={`/campanas/${c.id}/transparencia`} className="rounded-full border border-emerald-200 px-3 py-1 text-emerald-800 hover:bg-emerald-50">Transparencia →</Link>
+        <Link href={`/organizaciones/${c.grupo_id}`} className="rounded-full border border-emerald-200 px-3 py-1 text-emerald-800 hover:bg-emerald-50">Conoce a la organización →</Link>
+      </nav>
       <p className="mt-4 whitespace-pre-wrap">{c.descripcion}</p>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-slate-600">Meta (personas o unidades)</dt><dd>{Number(c.meta).toLocaleString("es-CO")}</dd>
         <dt className="text-slate-600">Presupuesto</dt><dd>{pesos(c.presupuesto)}{aUsdc(c.presupuesto, c.tasa_cop_usdc) && <span className="text-slate-600"> ≈ {aUsdc(c.presupuesto, c.tasa_cop_usdc)}</span>}</dd>
         {c.plazo_financiacion && <><dt className="text-slate-600">Plazo de financiación</dt><dd>{new Date(c.plazo_financiacion).toLocaleDateString("es-CO")}</dd></>}
       </dl>
-      <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div id="avance" className="mt-4 scroll-mt-4 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-1 text-sm text-slate-600">{pesos(fondeado)} de {pesos(c.presupuesto)} ({pct}%)</p>
-      <h2 className="mt-6 text-lg font-semibold">Entregables</h2>
+      {nec.length === 0 ? (
+        <p className="mt-1 text-sm text-slate-600">{pesos(fondeado)} de {pesos(c.presupuesto)} ({pct}%)</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-slate-600">{pesos(meta.cubierto)} de {pesos(meta.metaTotal)} ({pct}%) entre dinero y especie. Faltan {pesos(meta.falta)}.</p>
+          <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
+            <li>En dinero: {pesos(meta.dineroFondeado)} de {pesos(meta.dineroMeta)}. Faltan {pesos(meta.dineroFalta)}.</li>
+            <li>En especie: {pesos(meta.especieCubierta)} de {pesos(meta.especieMeta)}. Faltan {pesos(meta.especieFalta)}.</li>
+          </ul>
+        </>
+      )}
+      <h2 id="entregables" className="mt-6 scroll-mt-4 text-lg font-semibold">Entregables</h2>
       <ul className="list-disc pl-5 text-sm">{ent.map((e, i) => <li key={i}>{e.descripcion}</li>)}</ul>
-      <h2 className="mt-6 text-lg font-semibold">Hitos</h2>
+      {nec.length > 0 && (
+        <>
+          <h2 id="especie" className="mt-6 scroll-mt-4 text-lg font-semibold">Necesidades en especie</h2>
+          <p className="text-sm text-slate-600">Lo que la organización espera recibir como donación. Cuando RS valida una entrega, se descuenta de lo que falta.</p>
+          <ul className="mt-2 space-y-3 text-sm">
+            {nec.map((n) => {
+              const p = Math.min(100, Math.round((n.cubierta / n.cantidad) * 100));
+              return (
+                <li key={n.id}>
+                  <p><span className="font-medium">{n.descripcion}</span>: {n.cubierta.toLocaleString("es-CO")} de {n.cantidad.toLocaleString("es-CO")} cubiertas
+                    {n.cubierta >= n.cantidad ? <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Cubierto</span> : <span className="text-slate-600"> · faltan {(n.cantidad - n.cubierta).toLocaleString("es-CO")}</span>}
+                    <span className="text-slate-600"> · {pesos(n.valorUnitario)} c/u</span></p>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`${n.descripcion}: ${p}% cubierto`} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-emerald-600" style={{ width: `${p}%` }} /></div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <h2 id="hitos" className="mt-6 scroll-mt-4 text-lg font-semibold">Hitos</h2>
       <ol className="list-decimal pl-5 text-sm">{hit.map((h) => <li key={h.orden}>{h.descripcion}: {pesos(h.monto)}</li>)}</ol>
       {c.estado === "publicada" && (
         <p className="mt-8 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
@@ -74,6 +113,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           <Link href={sesion ? `/donador/especie/nueva?campana=${c.id}` : "/ingresar"} className="rounded-lg border border-emerald-700 px-5 py-2.5 font-medium text-emerald-800 hover:bg-emerald-50">Donar en especie</Link>
         )}
       </div>
+      {!sesion && (c.estado === "publicada" || c.estado === "en_ejecucion") && (
+        <p className="mt-3 text-sm text-slate-600">Para donar necesitas ingresar con tu wallet Stellar. <Link href="/ingresar" className="text-emerald-700 underline">Ingresar</Link></p>
+      )}
     </main>
   );
 }

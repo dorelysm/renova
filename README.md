@@ -31,8 +31,10 @@ Ningún dato personal va a la blockchain: solo direcciones de wallet, montos, ha
 - **Privacidad por diseño.** En la cadena solo hay wallets, montos, hashes y el sello. Hay una revisión de privacidad documentada y una prueba automática que la repite (`npm run test:privacidad`).
 - **Sin contraseñas ni claves en el servidor.** El acceso se hace firmando un desafío con la wallet; la plataforma nunca ve claves privadas.
 - **Transparencia pública por campaña:** recibido, liberado y pendiente, con enlace a cada transacción en el explorador.
+- **Auditar en la red:** un botón en la transparencia de cada campaña lee Stellar testnet en vivo y compara cada aporte, cada liberación y el saldo del escrow con lo que muestra la plataforma (`npm run test:auditoria`).
 - **Certificados de donación en PDF** con el hash de la transacción.
 - **Donaciones en especie con custodia** y un ancla on-chain opcional que no contiene datos personales.
+- **Necesidades en especie por campaña:** el grupo declara qué espera recibir en especie (cantidad y valor unitario); cada donación en especie responde a una necesidad y, cuando RS la valida, se descuenta de lo que falta. La meta total suma dinero y especie; el escrow solo maneja el dinero.
 - **Fondo de RS:** lo que no se libera de una campaña cancelada o vencida pasa a un fondo para financiar otras campañas, y el donador lo sabe antes de aportar.
 - **Tasa COP/USDC congelada** al aprobar la campaña, para que las metas en pesos y los aportes en USDC no se muevan en medio del proceso.
 - **Perfiles públicos con imágenes**, para que los grupos tengan alcance y los donadores conozcan a quién apoyan.

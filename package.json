@@ -26,6 +26,7 @@
     "test:evidencias": "node scripts/test-evidencias.mjs",
     "test:perfil": "node scripts/test-perfil.mjs",
     "test:migas": "node scripts/test-migas.mjs",
+    "test:siguiente": "node scripts/test-siguiente.mjs",
     "test:imagenes": "node scripts/test-imagenes.mjs",
     "test:admin": "node scripts/test-admin.mjs",
     "test:especie": "node scripts/test-especie.mjs",
@@ -36,7 +37,9 @@
     "test:reintentos": "node scripts/test-reintentos.mjs",
     "test:parametros": "node scripts/test-parametros.mjs",
     "test:seguridad": "node scripts/test-seguridad.mjs",
-    "test:transparencia": "node scripts/test-transparencia.mjs"
+    "test:transparencia": "node scripts/test-transparencia.mjs",
+    "test:auditoria": "node scripts/test-auditoria.mjs",
+    "test:necesidades": "node scripts/test-necesidades.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",

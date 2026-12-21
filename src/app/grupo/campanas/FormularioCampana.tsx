@@ -3,8 +3,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { pesos } from "@/lib/formato";
 import { LINEAS_TEMATICAS, ODS_FUNDACION } from "@/lib/dominio/campanas";
+import { useAvisoCambios } from "@/lib/useAvisoCambios";
+import Cancelar from "@/components/Cancelar";
 
-type Inicial = { id?: string; titulo: string; descripcion: string; meta: string; presupuesto: string; lineaTematica: string; ods: string[]; entregables: string[]; hitos: { descripcion: string; monto: string }[] };
+type Inicial = { id?: string; titulo: string; descripcion: string; meta: string; presupuesto: string; lineaTematica: string; ods: string[]; entregables: string[]; hitos: { descripcion: string; monto: string }[]; necesidades: { descripcion: string; cantidad: string; valorUnitario: string }[] };
 const cop = pesos;
 
 export default function FormularioCampana({ inicial, soloLectura, reenvio }: { inicial: Inicial; soloLectura: boolean; reenvio?: boolean }) {
@@ -12,9 +14,13 @@ export default function FormularioCampana({ inicial, soloLectura, reenvio }: { i
   const [f, setF] = useState<Inicial>(inicial);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const sucio = !soloLectura && !guardado && JSON.stringify(f) !== JSON.stringify(inicial);
+  useAvisoCambios(sucio);
   const suma = f.hitos.reduce((a, h) => a + (Number(h.monto) || 0), 0);
   const pres = Number(f.presupuesto) || 0;
   const dif = pres - suma;
+  const totalEspecie = f.necesidades.reduce((a, n) => a + (Number(n.cantidad) || 0) * (Number(n.valorUnitario) || 0), 0);
 
   async function enviar(enviarRev: boolean) {
     setError(null);
@@ -29,11 +35,13 @@ export default function FormularioCampana({ inicial, soloLectura, reenvio }: { i
           datos: {
             titulo: f.titulo, descripcion: f.descripcion, meta: Number(f.meta), presupuesto: Number(f.presupuesto),
             lineaTematica: f.lineaTematica || null, ods: f.ods, entregables: f.entregables, hitos: f.hitos.map((h) => ({ descripcion: h.descripcion, monto: Number(h.monto) })),
+            necesidades: f.necesidades.map((n) => ({ descripcion: n.descripcion, cantidad: Number(n.cantidad), valorUnitario: Number(n.valorUnitario) })),
           },
         }),
       });
       const j = await r.json();
       if (!r.ok) { setError(j.error ?? "No se pudo guardar."); return; }
+      setGuardado(true);
       router.push("/grupo/campanas");
       router.refresh();
     } catch {
@@ -105,11 +113,30 @@ export default function FormularioCampana({ inicial, soloLectura, reenvio }: { i
         </p>
       </fieldset>
 
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">Necesidades en especie (opcional)</legend>
+        <p className="text-xs text-slate-500">
+          Lo que esperas recibir como donación y no como dinero: por ejemplo 12 palas a {cop(30000)} cada una. Cuando un donador entregue algo y RS lo valide, se descuenta de lo que falta.
+          En el presupuesto en dinero y en los hitos pon solo lo que no esperas recibir en especie.
+        </p>
+        {f.necesidades.map((n, i) => (
+          <div key={i} className="grid gap-2 sm:grid-cols-[1fr_7rem_11rem_auto]">
+            <input className={campo} disabled={soloLectura} maxLength={200} value={n.descripcion} placeholder="Ej. Palas" aria-label={`Necesidad en especie ${i + 1}: descripción`} onChange={(e) => setF({ ...f, necesidades: f.necesidades.map((x, k) => (k === i ? { ...x, descripcion: e.target.value } : x)) })} />
+            <input type="number" min={1} step="any" className={campo} disabled={soloLectura} value={n.cantidad} placeholder="Cantidad" aria-label={`Necesidad en especie ${i + 1}: cantidad`} onChange={(e) => setF({ ...f, necesidades: f.necesidades.map((x, k) => (k === i ? { ...x, cantidad: e.target.value } : x)) })} />
+            <input type="number" min={1} step="any" className={campo} disabled={soloLectura} value={n.valorUnitario} placeholder="Valor unitario (COP)" aria-label={`Necesidad en especie ${i + 1}: valor unitario en COP`} onChange={(e) => setF({ ...f, necesidades: f.necesidades.map((x, k) => (k === i ? { ...x, valorUnitario: e.target.value } : x)) })} />
+            {!soloLectura && <button type="button" className="rounded-lg border px-3 text-red-700" onClick={() => setF({ ...f, necesidades: f.necesidades.filter((_, k) => k !== i) })}>Quitar</button>}
+          </div>
+        ))}
+        {!soloLectura && <button type="button" className="text-sm text-emerald-700 underline" onClick={() => setF({ ...f, necesidades: [...f.necesidades, { descripcion: "", cantidad: "", valorUnitario: "" }] })}>+ Agregar necesidad en especie</button>}
+        {totalEspecie > 0 && <p className="text-sm font-medium text-slate-700">Valor total en especie: {cop(totalEspecie)}. Meta total de la campaña: {cop(pres + totalEspecie)} ({cop(pres)} en dinero y {cop(totalEspecie)} en especie).</p>}
+      </fieldset>
+
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {!soloLectura && (
         <div className="flex flex-wrap gap-3">
           <button type="button" disabled={ocupado} onClick={() => enviar(false)} className="rounded-lg border border-slate-300 px-5 py-2.5 font-medium hover:bg-slate-50 disabled:opacity-50">Guardar borrador</button>
           <button type="button" disabled={ocupado} onClick={() => enviar(true)} className="rounded-lg bg-emerald-700 px-5 py-2.5 font-medium text-white hover:bg-emerald-800 disabled:opacity-50">{reenvio ? "Reenviar corregida" : "Subir y enviar a revisión"}</button>
+          <Cancelar href="/grupo/campanas" sucio={sucio} />
         </div>
       )}
     </form>

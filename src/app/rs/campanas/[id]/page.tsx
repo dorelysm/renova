@@ -19,6 +19,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   if (!c) notFound();
   const ent = (await db().query("SELECT descripcion FROM entregable WHERE campana_id=$1 ORDER BY id", [id])).rows;
   const hit = (await db().query("SELECT orden, descripcion, monto FROM hito WHERE campana_id=$1 ORDER BY orden", [id])).rows;
+  const nec = (await db().query("SELECT descripcion, cantidad, valor_unitario FROM necesidad_especie WHERE campana_id=$1 ORDER BY orden", [id])).rows;
   const hist = (await db().query("SELECT estado_anterior, estado_nuevo, comentario, fecha FROM historial_estado WHERE campana_id=$1 ORDER BY fecha DESC", [id])).rows;
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
@@ -34,6 +35,12 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       <ul className="list-disc pl-5 text-sm">{ent.map((e, i) => <li key={i}>{e.descripcion}</li>)}</ul>
       <h2 className="mt-6 text-lg font-semibold">Hitos</h2>
       <ol className="list-decimal pl-5 text-sm">{hit.map((h) => <li key={h.orden}>{h.descripcion}: {cop(h.monto)}</li>)}</ol>
+      {nec.length > 0 && (
+        <>
+          <h2 className="mt-6 text-lg font-semibold">Necesidades en especie</h2>
+          <ul className="list-disc pl-5 text-sm">{nec.map((n, i) => <li key={i}>{n.descripcion}: {Number(n.cantidad).toLocaleString("es-CO")} × {cop(n.valor_unitario)} = {cop(Number(n.cantidad) * Number(n.valor_unitario))}</li>)}</ul>
+        </>
+      )}
       {(c.estado === "en_revision" || c.estado === "corregida" || c.estado === "aprobada") && <AccionesRevision id={id} estado={c.estado} />}
       <h2 className="mt-6 text-lg font-semibold">Historial</h2>
       <ul className="space-y-1 text-sm text-slate-600">
