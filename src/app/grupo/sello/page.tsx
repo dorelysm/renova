@@ -76,6 +76,19 @@ async function Contenido() {
           <p className="mt-1 break-all font-mono text-xs text-slate-600">{enlace}</p>
           <div className="mt-2"><CopiarEnlace url={enlace} /></div>
         </div>
+        {sello && issuer && sello.emisor !== issuer && (
+          <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4 print:hidden">
+            <p className="text-sm font-medium text-amber-900">Tu sello lo emitió una wallet anterior de Reciclando Sonrisas</p>
+            {trustline ? (
+              <p className="mt-1 text-sm text-amber-900">Ya activaste el emisor actual. RS puede reemitir tu sello con él.</p>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-amber-900">Sigue vigente. Para que RS lo reemita con el emisor actual, activa primero tu sello con él.</p>
+                <div className="mt-3"><ActivarSello /></div>
+              </>
+            )}
+          </div>
+        )}
         <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
           <ImprimirBoton />
           <a href={`/verificar?wallet=${u.wallet}`} className="text-emerald-700 underline">Verificar públicamente</a>
