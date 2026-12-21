@@ -5,7 +5,7 @@ export default function Portada({ id, nombre, className = "" }: { id?: string | 
     return <img src={`/api/imagenes/${id}`} alt={`Imagen de ${nombre}`} loading="lazy" className={`object-cover ${className}`} />;
   }
   return (
-    <div aria-hidden="true" className={`flex items-center justify-center bg-gradient-to-br from-emerald-100 to-teal-200 text-4xl font-bold text-emerald-800 ${className}`}>
+    <div aria-hidden="true" className={`flex items-center justify-center bg-gradient-to-br from-emerald-100 to-emerald-300 text-4xl font-bold text-emerald-900 ${className}`}>
       {nombre.trim().charAt(0).toUpperCase() || "R"}
     </div>
   );
