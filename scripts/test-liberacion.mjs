@@ -27,6 +27,8 @@ const h1 = await hito(cEj.id, 1);
 const h2 = await hito(cEj.id, 2);
 const hF = await hito(cFin.id, 1);
 const hEv = await hito(cEj.id, 3, "evidencia_enviada");
+const cEj2 = await camp("en_ejecucion", "CESC3");
+const hP = await hito(cEj2.id, 1, "pendiente");
 await pg.query("INSERT INTO evidencia (hito_id, archivo_key, sha256, descripcion, cumple_privacidad) VALUES ($1,'k','abc123','Taller realizado',true)", [hEv.id]);
 const row = async (sql, p) => (await pg.query(sql, p)).rows[0];
 
@@ -48,7 +50,8 @@ await check("evidencia para escrow: hash + descripción", async () => {
   if (t !== "sha256:abc123") throw new Error(t);
 });
 await rechaza("completar: otro grupo no puede", () => verificarCompletable(client, hEv.id, uo.id), /no encontrado/);
-await rechaza("completar: exige evidencia enviada", () => verificarCompletable(client, h1.id, ug.id), /evidencia enviada/);
+await rechaza("completar: exige evidencia enviada", () => verificarCompletable(client, hP.id, ug.id), /evidencia enviada/);
+await check("completar: también con el hito ya aprobado por RS (#105)", () => verificarCompletable(client, h1.id, ug.id));
 await check("completar: grupo dueño en en_ejecucion", () => verificarCompletable(client, hEv.id, ug.id));
 await rechaza("no se libera sin campaña en_ejecucion", () => verificarLiberable(client, hF.id), /totalmente fondeada/);
 await rechaza("no se libera sin que el grupo complete", () => verificarAprobable(client, h1.id), /aún no marcó/);

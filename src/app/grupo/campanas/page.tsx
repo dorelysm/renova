@@ -10,7 +10,11 @@ async function Contenido() {
   await connection();
   const u = await requireRole("grupo");
   const { rows } = await db().query(
-    "SELECT c.id, c.titulo, c.estado, c.presupuesto FROM campana c JOIN grupo g ON g.id = c.grupo_id WHERE g.usuario_id = $1 ORDER BY c.titulo",
+    `SELECT c.id, c.titulo, c.estado, c.presupuesto,
+            (SELECT count(*)::int FROM hito h WHERE h.campana_id = c.id) AS hitos,
+            (SELECT count(*)::int FROM hito h WHERE h.campana_id = c.id AND h.estado = 'liberado') AS liberados,
+            (SELECT count(*)::int FROM hito h WHERE h.campana_id = c.id AND h.estado = 'pendiente') AS por_demostrar
+       FROM campana c JOIN grupo g ON g.id = c.grupo_id WHERE g.usuario_id = $1 ORDER BY c.titulo`,
     [u.id],
   );
   return (
@@ -24,7 +28,8 @@ async function Contenido() {
         {rows.map((c) => (
           <li key={c.id}>
             <Link href={`/grupo/campanas/${c.id}`} className="flex items-center justify-between gap-4 p-4 hover:bg-slate-50">
-              <span><span className="font-medium">{c.titulo}</span><br /><span className="text-sm text-slate-500">{cop(c.presupuesto)}</span></span>
+              <span><span className="font-medium">{c.titulo}</span><br /><span className="text-sm text-slate-500">{cop(c.presupuesto)}</span>
+                {c.estado === "en_ejecucion" && <><br /><span className="text-sm font-medium text-emerald-800">{c.liberados} de {c.hitos} hitos liberados{c.por_demostrar > 0 ? ` · ${c.por_demostrar} por demostrar` : ""}: abrir la campaña para subir evidencias</span></>}</span>
               <Badge estado={c.estado} />
             </Link>
           </li>

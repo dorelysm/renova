@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -8,11 +9,17 @@ import LiberarHito from "@/components/escrow/LiberarHito";
 import AccionesEvidencia from "./AccionesEvidencia";
 import Cargando from "@/components/Cargando";
 
-async function Contenido() {
+type SP = Promise<{ vista?: string | string[] }>;
+const COMPLETADO = "EXISTS (SELECT 1 FROM auditoria a WHERE a.entidad = 'hito' AND a.entidad_id = h.id AND a.accion LIKE 'completar_hito:%')";
+
+async function Contenido({ searchParams }: { searchParams: SP }) {
   await connection();
   await requireRole("rs");
+  const sp = await searchParams;
+  const raw = Array.isArray(sp.vista) ? sp.vista[0] : sp.vista;
+  const vista = raw === "revisar" || raw === "liberar" ? raw : "todas";
   const hitos = (await db().query(
-    `SELECT h.id, h.orden, h.descripcion, h.monto, c.titulo, g.nombre_organizacion
+    `SELECT h.id, h.orden, h.descripcion, h.monto, c.id AS campana_id, c.titulo, g.nombre_organizacion, ${COMPLETADO} AS completado
        FROM hito h JOIN campana c ON c.id = h.campana_id JOIN grupo g ON g.id = c.grupo_id
       WHERE h.estado = 'evidencia_enviada' ORDER BY c.titulo, h.orden`,
   )).rows;
@@ -23,7 +30,7 @@ async function Contenido() {
       )).rows
     : [];
   const porLiberar = (await db().query(
-    `SELECT h.id, h.orden, h.descripcion, h.monto, c.titulo, g.nombre_organizacion
+    `SELECT h.id, h.orden, h.descripcion, h.monto, c.id AS campana_id, c.titulo, g.nombre_organizacion, ${COMPLETADO} AS completado
        FROM hito h JOIN campana c ON c.id = h.campana_id JOIN grupo g ON g.id = c.grupo_id
       WHERE h.estado = 'aprobado' AND c.estado = 'en_ejecucion' AND c.escrow_id IS NOT NULL
       ORDER BY c.titulo, h.orden`,
@@ -37,12 +44,18 @@ async function Contenido() {
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
       <h1 className="text-3xl font-bold">Revisión de evidencias</h1>
       <p className="mt-2 text-sm text-slate-600">Verifica que las fotos no muestren rostros identificables de menores ni datos personales antes de aprobar.</p>
-      {hitos.length === 0 && <p className="mt-6 text-slate-600">No hay evidencias pendientes de revisión.</p>}
+      <nav className="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Vista">
+        {([["todas", "Todas"], ["revisar", `Por revisar (${hitos.length})`], ["liberar", `Por liberar (${porLiberar.length})`]] as const).map(([v, t]) => (
+          <Link key={v} href={`/rs/evidencias?vista=${v}`} className={`rounded-full border px-3 py-1 ${v === vista ? "bg-emerald-700 text-white" : "hover:bg-slate-50"}`}>{t}</Link>
+        ))}
+      </nav>
+      {vista !== "liberar" && hitos.length === 0 && <p className="mt-6 text-slate-600">No hay evidencias pendientes de revisión.</p>}
       <ul className="mt-6 space-y-6">
-        {hitos.map((h) => (
+        {(vista === "liberar" ? [] : hitos).map((h) => (
           <li key={h.id} className="rounded-xl border border-slate-200 p-5">
             <p className="font-semibold">{h.titulo} · Hito {h.orden}: {h.descripcion}</p>
-            <p className="text-sm text-slate-500">{h.nombre_organizacion} · {cop(h.monto)}</p>
+            <p className="text-sm text-slate-500">{h.nombre_organizacion} · {cop(h.monto)} · <Link href={`/rs/campanas/${h.campana_id}`} className="text-emerald-700 underline">Ver la campaña</Link></p>
+            <p className="mt-1 text-xs text-slate-600">{h.completado ? "El grupo ya marcó el hito como completado en el escrow." : "El grupo aún no marcó el hito como completado: puedes aprobar la evidencia y lo marcará después; los fondos solo se liberan con esa firma."}</p>
             <ul className="mt-4 space-y-3">
               {evs.filter((e) => e.hito_id === h.id).map((e) => {
                 const url = urls.get(e.id);
@@ -71,16 +84,16 @@ async function Contenido() {
           </li>
         ))}
       </ul>
-      {porLiberar.length > 0 && (
+      {vista !== "revisar" && porLiberar.length > 0 && (
         <section className="mt-10">
           <h2 className="text-2xl font-bold">Hitos aprobados: liberar fondos</h2>
-          <p className="mt-2 text-sm text-slate-600">El grupo debe haber marcado el hito como completado en el escrow. Se piden dos firmas en tu wallet.</p>
+          <p className="mt-2 text-sm text-slate-600">Solo se liberan los hitos que el grupo ya marcó como completados en el escrow. Se piden dos firmas en tu wallet.</p>
           <ul className="mt-4 space-y-4">
             {porLiberar.map((h) => (
               <li key={h.id} className="rounded-xl border border-slate-200 p-5">
                 <p className="font-semibold">{h.titulo} · Hito {h.orden}: {h.descripcion}</p>
-                <p className="text-sm text-slate-500">{h.nombre_organizacion} · {cop(h.monto)}</p>
-                <LiberarHito hitoId={h.id} />
+                <p className="text-sm text-slate-500">{h.nombre_organizacion} · {cop(h.monto)} · <Link href={`/rs/campanas/${h.campana_id}`} className="text-emerald-700 underline">Ver la campaña</Link></p>
+                {h.completado ? <LiberarHito hitoId={h.id} /> : <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Esperando que el grupo marque el hito como completado en el escrow.</p>}
               </li>
             ))}
           </ul>
@@ -90,6 +103,6 @@ async function Contenido() {
   );
 }
 
-export default function Page() {
-  return <Suspense fallback={<Cargando />}><Contenido /></Suspense>;
+export default function Page({ searchParams }: { searchParams: SP }) {
+  return <Suspense fallback={<Cargando />}><Contenido searchParams={searchParams} /></Suspense>;
 }

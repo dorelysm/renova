@@ -58,6 +58,21 @@ await check("habilitado: borrador, rechazada y evidencia pendiente generan pasos
   eq(por("Mi rechazada").href, `/grupo/campanas/${r}`, "rechazada");
   eq(por("Mi ejecucion").href, `/grupo/campanas/${e}/evidencias`, "evidencia");
 });
+await check("campaña en ejecución: un paso por lo que espera al grupo (#106)", async () => {
+  const e = await crear("Ejec2", "en_ejecucion");
+  const hh = (o, est) => db.query("INSERT INTO hito (campana_id, orden, descripcion, monto, estado) VALUES ($1,$2,'h',1000,$3) RETURNING id", [e, o, est]).then((r) => r.rows[0].id);
+  const hAp = await hh(1, "aprobado");
+  await hh(2, "evidencia_enviada");
+  const hRe = await hh(3, "pendiente");
+  const hRev = await hh(4, "evidencia_enviada");
+  await db.query("INSERT INTO evidencia (hito_id, archivo_key, estado, motivo_rechazo, cumple_privacidad) VALUES ($1,'k','rechazada','borrosa',true)", [hRe]);
+  await db.query("INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id) VALUES ($1,'completar_hito:T','hito',$2)", [g.usuario_id, hRev]);
+  const t = (await pasosDeGrupo(client, g.usuario_id)).filter((p) => p.texto.includes("Ejec2")).map((p) => p.texto);
+  eq(t.filter((x) => x.includes("como completado")).length, 2, "dos hitos por firmar (aprobado y enviado sin firma)");
+  eq(t.filter((x) => x.includes("rechazó")).length, 1, "un rechazo");
+  eq(t.filter((x) => x.includes("está revisando")).length, 1, "uno en revisión");
+  void hAp;
+});
 await check("sin sello pide activarlo", async () => {
   await db.query("DELETE FROM sello WHERE grupo_id = $1", [g.id]);
   incluye(await textos(), "Activa tu Sello", "sello");
