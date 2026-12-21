@@ -4,24 +4,27 @@
   /* La interfaz está diseñada solo en tema claro: con el modo oscuro del teléfono quedaba texto gris sobre negro. */
   color-scheme: light;
   --background: #fbfaf4;
-  --foreground: #14261f;
+  --foreground: #0b0404;
 }
 
-/* Identidad de Reciclando Sonrisas (presentación institucional): verdes del logo y de las bandas, menta de los acentos.
-   Se redefine la paleta "emerald" para que todas las pantallas la tomen sin tocar cada clase. */
+/* Identidad de Reciclando Sonrisas: verde oscuro #1C541D (900), verde claro #A4D279 (300), crema y oliva.
+   Se redefine la paleta "emerald" para que todas las pantallas la tomen sin tocar cada clase.
+   Contraste (AA, 4,5:1): del 600 al 950 con texto blanco; texto del 700 al 900 sobre el 50 al 200. */
 @theme {
-  --color-emerald-50: #f1faf5;
-  --color-emerald-100: #e0f3e9;
-  --color-emerald-200: #bfe5d1;
-  --color-emerald-300: #93d3b3;
-  --color-emerald-400: #5cbf93;
-  --color-emerald-500: #3fa57a;
-  --color-emerald-600: #2f8a66;
-  --color-emerald-700: #266f54;
-  --color-emerald-800: #1f5a45;
-  --color-emerald-900: #194a39;
-  --color-emerald-950: #0f2f24;
-  --color-crema: #f3efd9;
+  --color-emerald-50: #f3faf2;
+  --color-emerald-100: #e2f2df;
+  --color-emerald-200: #c5e4be;
+  --color-emerald-300: #a4d279;
+  --color-emerald-400: #78bd5e;
+  --color-emerald-500: #4fa142;
+  --color-emerald-600: #358434;
+  --color-emerald-700: #276c2c;
+  --color-emerald-800: #226426;
+  --color-emerald-900: #1c541d;
+  --color-emerald-950: #0f3a12;
+  --color-crema: #e0d0a3;
+  /* Solo decorativo (bandas, bordes, iconos, cifras grandes): como texto no llega a 4,5:1. */
+  --color-oliva: #859933;
   --radius-lg: 0.875rem;
   --radius-xl: 1.25rem;
   --radius-2xl: 1.75rem;
