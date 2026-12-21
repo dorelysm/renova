@@ -5,11 +5,14 @@ import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { ESTADOS_CAMPANA_EVIDENCIA } from "@/lib/dominio/evidencias";
+import { avanceDeCampana, textoParaGrupo } from "@/lib/dominio/ejecucion";
 import { urlLectura } from "@/lib/storage";
+import { urlTx } from "@/lib/explorer";
 import { Badge, cop } from "../../comun";
 import CompletarHito from "@/components/escrow/CompletarHito";
 import FormularioEvidencia from "./FormularioEvidencia";
 import Cargando from "@/components/Cargando";
+import { EtapasHito } from "@/components/AvanceHitos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESTADO_HITO: Record<string, string> = { pendiente: "Pendiente", evidencia_enviada: "Evidencia en revisión", aprobado: "Aprobado", liberado: "Liberado" };
@@ -24,10 +27,8 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   )).rows[0];
   if (!c) notFound();
   const escrowActivo = c.estado === "en_ejecucion" && Boolean(c.escrow_id);
-  const completados = new Set<string>((await db().query(
-    `SELECT a.entidad_id FROM auditoria a JOIN hito h ON h.id = a.entidad_id
-      WHERE a.entidad = 'hito' AND a.accion LIKE 'completar_hito:%' AND h.campana_id = $1`, [id],
-  )).rows.map((r) => String(r.entidad_id)));
+  const avance = new Map((await avanceDeCampana(db(), id)).map((h) => [h.id, h]));
+  const completados = new Set<string>([...avance.values()].filter((h) => h.completado).map((h) => h.id));
   const habilitada = ESTADOS_CAMPANA_EVIDENCIA.includes(c.estado);
   const hitos = (await db().query("SELECT id, orden, descripcion, monto, estado FROM hito WHERE campana_id = $1 ORDER BY orden", [id])).rows;
   const evs = (await db().query(
@@ -50,12 +51,20 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         {hitos.map((h) => {
           const lista = evs.filter((e) => e.hito_id === h.id);
           const puedeSubir = habilitada && (h.estado === "pendiente" || h.estado === "evidencia_enviada");
+          const av = avance.get(h.id);
           return (
             <li key={h.id} className="rounded-xl border border-slate-200 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div><p className="font-semibold">Hito {h.orden}: {h.descripcion}</p><p className="text-sm text-slate-500">{cop(h.monto)}</p></div>
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{ESTADO_HITO[h.estado] ?? h.estado}</span>
               </div>
+              {av && (
+                <>
+                  <EtapasHito etapa={av.etapa} />
+                  <p className={`mt-3 text-sm ${av.turno === "grupo" ? "font-medium text-amber-900" : "text-slate-600"}`}>{textoParaGrupo(av)}</p>
+                  {av.ultimoRechazo && <p className="mt-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">Motivo del rechazo: {av.ultimoRechazo}</p>}
+                </>
+              )}
               {lista.length > 0 && (
                 <ul className="mt-4 space-y-3">
                   {lista.map((e) => {
@@ -81,8 +90,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
                 </ul>
               )}
               {puedeSubir && <FormularioEvidencia hitoId={h.id} />}
-              {escrowActivo && h.estado === "evidencia_enviada" && lista.length > 0 && !completados.has(h.id) && <CompletarHito hitoId={h.id} />}
+              {escrowActivo && (h.estado === "evidencia_enviada" || h.estado === "aprobado") && lista.length > 0 && !completados.has(h.id) && <CompletarHito hitoId={h.id} />}
               {completados.has(h.id) && h.estado !== "liberado" && <p className="mt-3 text-xs text-slate-500">Hito marcado como completado en el escrow.</p>}
+              {h.estado === "liberado" && av?.releaseTx && <p className="mt-3 text-xs text-slate-500">Fondos liberados a tu wallet. <a href={urlTx(av.releaseTx)} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">Ver la transacción</a></p>}
             </li>
           );
         })}

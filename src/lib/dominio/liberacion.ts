@@ -68,7 +68,10 @@ export async function verificarCompletable(db: Ejecutor, hitoId: string, usuario
   const d = await datosHitoEscrow(db, hitoId);
   if (d.grupoUsuarioId !== usuarioId) throw new ErrorLiberacion("Hito no encontrado.");
   exigirEscrowEnEjecucion(d);
-  if (d.hitoEstado !== "evidencia_enviada") throw new ErrorLiberacion("El hito debe tener evidencia enviada para marcarlo como completado.");
+  // También con el hito ya aprobado: RS puede aprobar la evidencia antes de que el grupo firme (#105).
+  if (d.hitoEstado !== "evidencia_enviada" && d.hitoEstado !== "aprobado") {
+    throw new ErrorLiberacion("El hito debe tener evidencia enviada para marcarlo como completado.");
+  }
   return d;
 }
 

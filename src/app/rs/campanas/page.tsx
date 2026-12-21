@@ -7,7 +7,7 @@ import { Badge, cop } from "@/app/grupo/campanas/comun";
 import Cargando from "@/components/Cargando";
 
 type SP = Promise<{ estado?: string | string[] }>;
-const FILTROS = ["en_revision", "corregida", "aprobada", "rechazada", "descartada", "publicada", "borrador", "todas"];
+const FILTROS = ["en_revision", "corregida", "aprobada", "rechazada", "descartada", "publicada", "en_ejecucion", "completada", "borrador", "todas"];
 
 async function Contenido({ searchParams }: { searchParams: SP }) {
   await connection();
@@ -16,7 +16,10 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
   const raw = Array.isArray(sp.estado) ? sp.estado[0] : sp.estado;
   const estado = raw && FILTROS.includes(raw) ? raw : "en_revision";
   const { rows } = await db().query(
-    `SELECT c.id, c.titulo, c.estado, c.presupuesto, g.nombre_organizacion FROM campana c JOIN grupo g ON g.id = c.grupo_id
+    `SELECT c.id, c.titulo, c.estado, c.presupuesto, g.nombre_organizacion,
+            (SELECT count(*)::int FROM hito h WHERE h.campana_id = c.id) AS hitos,
+            (SELECT count(*)::int FROM hito h WHERE h.campana_id = c.id AND h.estado = 'liberado') AS liberados
+       FROM campana c JOIN grupo g ON g.id = c.grupo_id
      WHERE ($1 = 'todas' OR c.estado = $1) ORDER BY c.titulo`, [estado],
   );
   return (
@@ -32,7 +35,7 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
         {rows.map((c) => (
           <li key={c.id}>
             <Link href={`/rs/campanas/${c.id}`} className="flex items-center justify-between gap-4 p-4 hover:bg-slate-50">
-              <span><span className="font-medium">{c.titulo}</span><br /><span className="text-sm text-slate-500">{c.nombre_organizacion} · {cop(c.presupuesto)}</span></span>
+              <span><span className="font-medium">{c.titulo}</span><br /><span className="text-sm text-slate-500">{c.nombre_organizacion} · {cop(c.presupuesto)}{(c.estado === "en_ejecucion" || c.estado === "completada") && ` · ${c.liberados} de ${c.hitos} hitos liberados`}</span></span>
               <Badge estado={c.estado} />
             </Link>
           </li>

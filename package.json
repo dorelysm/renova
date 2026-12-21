@@ -27,6 +27,7 @@
     "test:perfil": "node scripts/test-perfil.mjs",
     "test:migas": "node scripts/test-migas.mjs",
     "test:siguiente": "node scripts/test-siguiente.mjs",
+    "test:ejecucion": "node scripts/test-ejecucion.mjs",
     "test:imagenes": "node scripts/test-imagenes.mjs",
     "test:admin": "node scripts/test-admin.mjs",
     "test:especie": "node scripts/test-especie.mjs",

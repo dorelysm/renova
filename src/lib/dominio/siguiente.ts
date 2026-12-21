@@ -47,16 +47,38 @@ export async function pasosDeGrupo(ex: Consulta, usuarioId: string): Promise<Pas
   if (!sello) pasos.push({ texto: "Activa tu Sello Renova", href: "/grupo/sello" });
 
   const camps = (await ex.query(
-    `SELECT c.id, c.titulo, c.estado,
-            (SELECT count(*) FROM hito h WHERE h.campana_id = c.id AND h.estado = 'pendiente') AS hitos_pendientes
+    `SELECT c.id, c.titulo, c.estado
        FROM campana c WHERE c.grupo_id = $1 ORDER BY c.titulo`, [g.id],
+  )).rows;
+  // Hitos de las campañas en ejecución que esperan algo (#106). `rechazo` y `completado` salen de evidencia y auditoría.
+  const hitosEj = (await ex.query(
+    `SELECT h.campana_id, h.orden, h.estado,
+            EXISTS (SELECT 1 FROM auditoria a WHERE a.entidad = 'hito' AND a.entidad_id = h.id AND a.accion LIKE 'completar_hito:%') AS completado,
+            EXISTS (SELECT 1 FROM evidencia e WHERE e.hito_id = h.id AND e.estado = 'rechazada') AS rechazado
+       FROM hito h JOIN campana c ON c.id = h.campana_id
+      WHERE c.grupo_id = $1 AND c.estado = 'en_ejecucion' AND h.estado <> 'liberado' ORDER BY h.campana_id, h.orden`, [g.id],
   )).rows;
   if (camps.length === 0) pasos.push({ texto: "Crea tu primera campaña", href: "/grupo/campanas/nueva" });
   for (const c of camps) {
     if (c.estado === "rechazada") pasos.push({ texto: `Corrige y reenvía «${c.titulo}»: RS la devolvió`, href: `/grupo/campanas/${c.id}` });
     else if (c.estado === "borrador") pasos.push({ texto: `Termina y envía a revisión «${c.titulo}»`, href: `/grupo/campanas/${c.id}` });
-    else if (c.estado === "en_ejecucion" && Number(c.hitos_pendientes) > 0) {
-      pasos.push({ texto: `Sube la evidencia de «${c.titulo}» (${c.hitos_pendientes} ${Number(c.hitos_pendientes) === 1 ? "hito" : "hitos"} por demostrar)`, href: `/grupo/campanas/${c.id}/evidencias` });
+    else if (c.estado === "en_ejecucion") {
+      const href = `/grupo/campanas/${c.id}/evidencias`;
+      const mios = hitosEj.filter((h) => h.campana_id === c.id);
+      for (const h of mios.filter((x) => x.estado !== "pendiente" && !x.completado)) {
+        pasos.push({ texto: `Marca el hito ${h.orden} de «${c.titulo}» como completado en el escrow (firma en tu wallet)`, href });
+      }
+      for (const h of mios.filter((x) => x.estado === "pendiente" && x.rechazado)) {
+        pasos.push({ texto: `RS rechazó la evidencia del hito ${h.orden} de «${c.titulo}»: lee el motivo y sube otra`, href });
+      }
+      const sinEvidencia = mios.filter((x) => x.estado === "pendiente" && !x.rechazado).length;
+      if (sinEvidencia > 0) {
+        pasos.push({ texto: `Sube la evidencia de «${c.titulo}» (${sinEvidencia} ${sinEvidencia === 1 ? "hito" : "hitos"} por demostrar)`, href });
+      }
+      const enRevision = mios.filter((x) => x.estado === "evidencia_enviada" && x.completado).length;
+      if (enRevision > 0) {
+        pasos.push({ texto: `RS está revisando ${enRevision === 1 ? "1 hito" : `${enRevision} hitos`} de «${c.titulo}»: sigue su avance`, href });
+      }
     }
   }
   const esp = Number((await ex.query(

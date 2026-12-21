@@ -1,13 +1,16 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { ESTADOS_EDITABLES, type Estado } from "@/lib/dominio/campanas";
+import { avanceDeCampana } from "@/lib/dominio/ejecucion";
 import FormularioCampana from "../FormularioCampana";
 import { Badge } from "../comun";
 import Cargando from "@/components/Cargando";
 import SubirImagen from "@/components/SubirImagen";
+import AvanceHitos from "@/components/AvanceHitos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,10 +29,22 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   const hist = (await db().query("SELECT estado_anterior, estado_nuevo, comentario, fecha FROM historial_estado WHERE campana_id=$1 ORDER BY fecha DESC", [id])).rows;
   const obs = c.estado === "rechazada" ? hist.find((h) => h.estado_nuevo === "rechazada" && h.comentario) : null;
   const editable = ESTADOS_EDITABLES.includes(c.estado as Estado);
+  const enEjecucion = c.estado === "en_ejecucion" || c.estado === "completada";
+  const conEvidencias = enEjecucion || c.estado === "aprobada" || c.estado === "publicada";
+  const avance = enEjecucion ? await avanceDeCampana(db(), id) : [];
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <div className="flex items-center gap-3"><h1 className="text-3xl font-bold">{c.titulo}</h1><Badge estado={c.estado} /></div>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-3xl font-bold">{c.titulo}</h1><Badge estado={c.estado} />
+        {conEvidencias && <Link href={`/grupo/campanas/${id}/evidencias`} className="ml-auto rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800">Evidencias de los hitos</Link>}
+      </div>
+      {c.estado === "en_ejecucion" && (
+        <section className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <p className="font-medium">¡Tu campaña alcanzó la meta y está en ejecución!</p>
+          <p className="mt-1">Para recibir los fondos, demuestra cada hito: sube la evidencia, firma que está completado y espera la revisión de RS.</p>
+        </section>
+      )}
       {obs && (
         <section className="mt-4 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
           <p className="font-medium">Observaciones de Renova</p>
@@ -51,6 +66,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           hitos: hit.length ? hit.map((h) => ({ descripcion: h.descripcion, monto: String(Number(h.monto)) })) : [{ descripcion: "", monto: "" }],
         }}
       />
+      {avance.length > 0 && <AvanceHitos hitos={avance} rol="grupo" hrefEvidencias={`/grupo/campanas/${id}/evidencias`} />}
       <section className="mt-10">
         <h2 className="text-lg font-semibold">Historial</h2>
         <ul className="mt-2 space-y-1 text-sm text-slate-600">
