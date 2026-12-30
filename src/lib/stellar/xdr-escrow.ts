@@ -1,6 +1,8 @@
 // Validador estricto y compartido de los XDR firmados de Trustless Work (escrow Soroban).
 // Puro (sin red ni alias "@/"): se prueba con scripts/test-xdr-escrow.mjs.
-// IMPORTANTE: los nombres exactos de función y el orden de argumentos de fund/approve/release NO se
+// fund: forma observada en testnet, fund_escrow(address aportante, datos del escrow (mapa), i128 stroops);
+// se exigen el nombre exacto, 3 argumentos y esas posiciones.
+// IMPORTANTE: los nombres exactos de función y el orden de argumentos de completar/approve/release NO se
 // observaron en la red; por eso se exige que el nombre CONTENGA un token por paso (ajustable abajo)
 // y se buscan los valores esperados entre TODOS los argumentos, sin asumir posiciones.
 import { Address, Keypair, Networks, TransactionBuilder, scValToNative } from "@stellar/stellar-sdk";
@@ -8,8 +10,7 @@ import { Address, Keypair, Networks, TransactionBuilder, scValToNative } from "@
 export type PasoEscrow = "deploy" | "fund" | "completar" | "aprobar" | "liberar";
 
 /** Fragmentos (minúsculas) que debe contener el nombre de la función invocada, por paso. Fácil de ajustar. */
-export const TOKENS_FUNCION: Record<Exclude<PasoEscrow, "deploy">, string[]> = {
-  fund: ["fund"],
+export const TOKENS_FUNCION: Record<Exclude<PasoEscrow, "deploy" | "fund">, string[]> = {
   completar: ["milestone", "status"],
   aprobar: ["approve"],
   liberar: ["release"],
@@ -53,14 +54,14 @@ export function stroopsAMonto(s: bigint): string {
   return dec ? `${ent}.${dec}` : `${ent}`;
 }
 
-type Hallazgos = { enteros: bigint[]; montos: bigint[]; textos: string[]; direcciones: string[] };
+type Hallazgos = { enteros: bigint[]; textos: string[]; direcciones: string[] };
 
 const RE_DIRECCION = /^[GC][A-Z2-7]{55}$/;
 
 // Recorre un valor nativo (scValToNative) buscando enteros, textos y direcciones.
 function recorrer(v: unknown, h: Hallazgos, prof = 0): void {
   if (prof > 8 || v === null || v === undefined) return;
-  if (typeof v === "bigint") { h.montos.push(v); h.enteros.push(v); return; }
+  if (typeof v === "bigint") { h.enteros.push(v); return; }
   if (typeof v === "number") { if (Number.isInteger(v)) h.enteros.push(BigInt(v)); return; }
   if (typeof v === "string") {
     if (RE_DIRECCION.test(v)) h.direcciones.push(v); else h.textos.push(v);
@@ -72,9 +73,36 @@ function recorrer(v: unknown, h: Hallazgos, prof = 0): void {
   }
 }
 
+// Forma exacta de fund_escrow(aportante, datos del escrow, monto). Devuelve el monto en stroops.
+function validarFondeo(funcName: string, args: Parameters<typeof scValToNative>[0][], o: OpcionesXdr): bigint {
+  if (o.montoStroops === undefined || o.montoStroops <= BigInt(0)) throw new ErrorXdr("Falta el monto esperado.");
+  const falla = (msg: string) => {
+    console.warn(`[xdr-escrow] fund rechazado: función=${JSON.stringify(funcName.slice(0, 64))} argumentos=${args.length}`);
+    return new ErrorXdr(msg);
+  };
+  const formato = "La transacción de aporte no tiene el formato esperado.";
+  if (funcName !== "fund_escrow") throw falla("La función invocada no corresponde a esta operación.");
+  if (args.length !== 3) throw falla(formato);
+  let aportante: string;
+  let datos: unknown;
+  let monto: unknown;
+  try {
+    aportante = Address.fromScVal(args[0]).toString();
+    datos = scValToNative(args[1]);
+    monto = scValToNative(args[2]);
+  } catch {
+    throw falla(formato);
+  }
+  if (typeof datos !== "object" || datos === null || Array.isArray(datos) || datos instanceof Uint8Array) throw falla(formato);
+  if (typeof monto !== "bigint" || monto <= BigInt(0)) throw falla(formato);
+  if (aportante !== o.fuente) throw falla("La transacción no corresponde a tu wallet como aportante.");
+  if (monto !== o.montoStroops) throw falla("El monto de la transacción no coincide con el indicado.");
+  return monto;
+}
+
 /**
  * Valida el XDR firmado. Lanza ErrorXdr (mensaje en español) si algo no cumple.
- * Devuelve el hash (hex), el nombre de la función y, en 'fund', el monto hallado en stroops.
+ * Devuelve el hash (hex), el nombre de la función y, en 'fund', el monto (args[2]) en stroops.
  */
 export function validarXdrEscrow(xdrB64: unknown, o: OpcionesXdr): ResultadoXdr {
   if (typeof xdrB64 !== "string" || xdrB64.length < 20 || xdrB64.length > 20000) throw new ErrorXdr("XDR inválido.");
@@ -124,30 +152,23 @@ export function validarXdrEscrow(xdrB64: unknown, o: OpcionesXdr): ResultadoXdr 
   if (contrato !== o.escrowId) throw new ErrorXdr("La transacción no corresponde al escrow de esta campaña.");
 
   const funcName = String(inv.functionName);
+  if (o.paso === "fund") {
+    return { hash: Buffer.from(hash).toString("hex"), funcName, amountStroops: validarFondeo(funcName, inv.args, o) };
+  }
   const nombre = funcName.toLowerCase();
   if (!TOKENS_FUNCION[o.paso].some((t) => nombre.includes(t))) throw new ErrorXdr("La función invocada no corresponde a esta operación.");
 
-  const h: Hallazgos = { enteros: [], montos: [], textos: [], direcciones: [] };
+  const h: Hallazgos = { enteros: [], textos: [], direcciones: [] };
   for (const a of inv.args) {
     let nativo: unknown;
     try { nativo = scValToNative(a); } catch { continue; }
     recorrer(nativo, h);
   }
 
-  let amountStroops: bigint | undefined;
-  if (o.paso === "fund") {
-    if (o.montoStroops === undefined || o.montoStroops <= BigInt(0)) throw new ErrorXdr("Falta el monto esperado.");
-    if (!h.montos.some((m) => m === o.montoStroops)) throw new ErrorXdr("El monto de la transacción no coincide con el indicado.");
-    amountStroops = o.montoStroops;
-    if (h.direcciones.length > 0 && !h.direcciones.includes(o.fuente)) {
-      throw new ErrorXdr("La transacción no corresponde a tu wallet como aportante.");
-    }
-  } else {
-    const numericos = [...h.enteros, ...h.textos.filter((t) => /^\d{1,9}$/.test(t)).map((t) => BigInt(t))];
-    if (numericos.length > 0) {
-      if (o.indiceHito === undefined || !Number.isInteger(o.indiceHito) || o.indiceHito < 0) throw falla();
-      if (!numericos.includes(BigInt(o.indiceHito))) throw new ErrorXdr("La transacción no corresponde a este hito.");
-    }
+  const numericos = [...h.enteros, ...h.textos.filter((t) => /^\d{1,9}$/.test(t)).map((t) => BigInt(t))];
+  if (numericos.length > 0) {
+    if (o.indiceHito === undefined || !Number.isInteger(o.indiceHito) || o.indiceHito < 0) throw falla();
+    if (!numericos.includes(BigInt(o.indiceHito))) throw new ErrorXdr("La transacción no corresponde a este hito.");
   }
-  return { hash: Buffer.from(hash).toString("hex"), funcName, amountStroops };
+  return { hash: Buffer.from(hash).toString("hex"), funcName };
 }

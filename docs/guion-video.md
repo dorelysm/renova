@@ -68,7 +68,7 @@ Si algún paso no aparece en el explorador al instante, esperar a que Horizon lo
 
 - Todo corre en **Stellar testnet** con USDC de prueba; no hay dinero real.
 - Las donaciones en especie se muestran en el video (registro, custodia, entrega y constancia); además tienen ancla on-chain, probada con pruebas automáticas pero aún no a mano con la wallet real de RS (#56). Decirlo en voz en off si se muestra el ancla. El CSV, el perfil de impacto y la revisión asistida por IA **no están en esta versión** (son opcionales).
-- Del escrow Soroban, el validador de XDR exige que el nombre de la función contenga un fragmento por paso (fondear, aprobar, liberar) y busca los valores esperados entre los argumentos, sin asumir posiciones; no decir en el video que se verifica el nombre exacto de la función.
+- Del escrow Soroban, al fondear el validador de XDR exige el nombre exacto `fund_escrow` con aportante y monto en su posición, y antes de confirmar se comprueba la transferencia en la red. En completar, aprobar y liberar solo exige que el nombre contenga un fragmento y busca los valores entre los argumentos; no decir en el video que en esos pasos se verifica el nombre exacto.
 - Si un paso se grabó con datos precargados (por ejemplo, los 4.000 COP que ya tiene la campaña de mangles vienen de pruebas previas), se dice. El sello de Por los mangles es real: está en la cadena de testnet.
 - Las pantallas y firmas de RS se hacen desde la cuenta de administrador, que cubre las funciones de RS. En la voz en off se sigue diciendo "RS", porque es el rol que cumple.
 - La campaña de mangles ya está aprobada y publicada. Para grabar la aprobación y la creación del escrow en vivo hay que crear una campaña nueva desde `/grupo/campanas` y que RS la apruebe.

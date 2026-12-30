@@ -18,9 +18,18 @@ function construir({ fn = "fund_escrow", args, contrato = ESCROW, ops = 1, firma
   if (firmante) tx.sign(firmante);
   return tx;
 }
+// Forma real en testnet: fund_escrow(aportante, mapa con los datos del escrow (incluye hitos), monto i128).
+const sym = (s) => xdr.ScVal.scvSymbol(s);
+const mapa = (o) => xdr.ScVal.scvMap(Object.keys(o).sort().map((k) => new xdr.ScMapEntry({ key: sym(k), val: o[k] })));
+const i128 = (n) => nativeToScVal(n, { type: "i128" });
+const datosEscrow = (hitos = [125_0000000n, 62_5000000n, 62_5000000n]) => mapa({
+  amount: i128(hitos.reduce((a, b) => a + b, 0n)),
+  milestones: xdr.ScVal.scvVec(hitos.map((m) => mapa({ amount: i128(m), status: xdr.ScVal.scvString("pending") }))),
+});
 const fundArgs = (monto = 25_0000000n, signer = W) => [
   nativeToScVal(signer, { type: "address" }),
-  nativeToScVal(monto, { type: "i128" }),
+  datosEscrow(),
+  i128(monto),
 ];
 const mArgs = (idx = 1) => [nativeToScVal(idx, { type: "u32" }), nativeToScVal("sha256:abc | Taller", { type: "string" })];
 const opts = (extra) => ({ paso: "fund", fuente: W, escrowId: ESCROW, montoStroops: 25_0000000n, ...extra });
@@ -48,13 +57,19 @@ check("fund válido", () => {
   const r = validarXdrEscrow(construir({ args: fundArgs() }).toXDR(), opts());
   eq(r.funcName, "fund_escrow", "fn"); eq(r.amountStroops, 25_0000000n, "monto"); eq(r.hash.length, 64, "hash");
 });
-check("fund válido con monto i64/u128 y sin Address", () => {
-  const a = [nativeToScVal(25_0000000n, { type: "u128" })];
-  eq(validarXdrEscrow(construir({ args: a }).toXDR(), opts()).amountStroops, 25_0000000n, "u128");
-});
-check("función con mayúsculas se acepta (case-insensitive)", () => {
-  validarXdrEscrow(construir({ fn: "FundEscrow", args: fundArgs() }).toXDR(), opts());
-});
+const rechazaFund = (n, c, re, extra) => rechaza(n, () => validarXdrEscrow(construir(c).toXDR(), opts(extra)), re);
+rechazaFund("regresión: transfiere 1 stroop declarando 125 (monto de un hito)", { args: fundArgs(1n) }, /monto/, { montoStroops: 125_0000000n });
+rechazaFund("rechaza declarar el monto de un hito distinto al transferido", { args: fundArgs(10_0000000n) }, /monto/, { montoStroops: 62_5000000n });
+rechazaFund("rechaza forma antigua de 1 argumento sin Address", { args: [i128(25_0000000n)] }, /formato/);
+rechazaFund("rechaza forma antigua de 2 argumentos", { args: [fundArgs()[0], i128(25_0000000n)] }, /formato/);
+rechazaFund("rechaza argumento de más", { args: [...fundArgs(), i128(25_0000000n)] }, /formato/);
+rechazaFund("rechaza sin argumentos", { args: [] }, /formato/);
+rechazaFund("rechaza args[0] que no es Address", { args: [i128(1n), datosEscrow(), i128(25_0000000n)] }, /formato/);
+rechazaFund("rechaza args[1] que no es un mapa", { args: [fundArgs()[0], i128(25_0000000n), i128(25_0000000n)] }, /formato/);
+rechazaFund("rechaza args[2] que no es entero", { args: [fundArgs()[0], datosEscrow(), datosEscrow()] }, /formato/);
+rechazaFund("rechaza FundEscrow", { fn: "FundEscrow", args: fundArgs() }, /función/);
+rechazaFund("rechaza fund_escrow_x", { fn: "fund_escrow_x", args: fundArgs() }, /función/);
+rechazaFund("rechaza monto esperado ausente", { args: fundArgs() }, /Falta el monto/, { montoStroops: undefined });
 check("completar/aprobar/liberar válidos", () => {
   const e = { fuente: W, escrowId: ESCROW, indiceHito: 1 };
   validarXdrEscrow(construir({ fn: "change_milestone_status", args: mArgs(1) }).toXDR(), { paso: "completar", ...e });

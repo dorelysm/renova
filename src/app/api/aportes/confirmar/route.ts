@@ -3,9 +3,11 @@ import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { conConexion } from "@/lib/dominio/campanas-db";
 import { donadorDeUsuario } from "@/lib/dominio/donadores";
-import { ErrorAporte, confirmarAporte, marcarAporteFallido, registrarAceptacionFondo, reservarAporte } from "@/lib/dominio/donaciones";
+import { ErrorAporte, aportePorHash, confirmarAporte, marcarAporteFallido, registrarAceptacionFondo, reservarAporte } from "@/lib/dominio/donaciones";
 import { ErrorXdr, montoAStroops, stroopsAMonto } from "@/lib/stellar/xdr-escrow";
 import { enviarFirmada, esUUID, respuestaGenerica } from "@/lib/trustless/enviar";
+import { estadoTransaccion, verificarTransferencia } from "@/lib/trustless/horizon";
+import { decimalAStroops } from "@/lib/trustless/transferencia";
 import { validarXdrAporte } from "../validar";
 
 const REINTENTAR = "No pudimos confirmar tu aporte todavía. Usa «Reintentar registro»: no se cobrará dos veces.";
@@ -38,15 +40,32 @@ export async function POST(req: Request) {
     await conConexion((e) => registrarAceptacionFondo(e, r.id, u.id));
     if (r.estado === "confirmado") return Response.json({ ok: true, hash: txHash, repetido: true });
 
-    // 3) Enviar; si falla, Horizon decide si en realidad ya quedó en la red.
-    const envio = await enviarFirmada(body.signedXdr, txHash);
-    if (envio === "rechazada") {
+    const rechazada = async () => {
       await conConexion((e) => marcarAporteFallido(e, txHash));
       return Response.json({ error: "La red rechazó la transacción. No se registró el aporte." }, { status: 502 });
-    }
-    if (envio === "incierta") return Response.json({ error: REINTENTAR, reintentar: true }, { status: 502 });
+    };
+    const reintentar = () => Response.json({ error: REINTENTAR, reintentar: true }, { status: 502 });
 
-    // 4) Confirmar (y pasar a en_ejecucion si se alcanzó la meta) bajo el mismo bloqueo.
+    // 3) Si ya está en la red no se reenvía; si no, enviar (si falla, Horizon decide si en realidad quedó).
+    if ((await estadoTransaccion(txHash)) !== "exitosa") {
+      const envio = await enviarFirmada(body.signedXdr, txHash, r.previo);
+      if (envio === "rechazada") return rechazada();
+      if (envio === "incierta") return reintentar();
+    }
+
+    // 4) Verificar en la red que se transfirió exactamente el monto registrado (el que se va a confirmar).
+    const fila = await conConexion((e) => aportePorHash(e, txHash));
+    const montoStroops = decimalAStroops(String(fila?.monto_usdc));
+    if (montoStroops === null) throw new Error("El aporte reservado no tiene un monto legible.");
+    const red = await verificarTransferencia(txHash, { donante: u.wallet, contrato: c.escrow_id, montoStroops });
+    if (red === "fallida") return rechazada();
+    if (red === "no_visible") return reintentar();
+    if (red === "monto_distinto") {
+      console.error(`[aportes/confirmar] la transferencia en la red no coincide con el aporte: ${txHash}`);
+      return Response.json({ error: "La transferencia en la red no coincide con el aporte. No se confirmó: RS debe revisarlo." }, { status: 409 });
+    }
+
+    // 5) Confirmar (y pasar a en_ejecucion si se alcanzó la meta) bajo el mismo bloqueo.
     const a = await conConexion((e) => confirmarAporte(e, txHash));
     return Response.json({ ok: true, hash: txHash, repetido: a.repetido, metaAlcanzada: a.metaAlcanzada });
   } catch (e) {

@@ -62,7 +62,7 @@ Del OpenAPI (`docs-json`): `fund-escrow` solo describe `amount` ("Amount to tran
 ## NO VERIFICADO (requiere USDC de prueba; faucet.circle.com exige captcha)
 1. **Liberación con fondeo parcial**: el texto del error ("balance must be equal to the amount of earnings defined") sugiere que el saldo debe igualar la suma de hitos (o el monto liberado); no se pudo probar con saldo > 0. Riesgo: si exige igualdad total, no se puede liberar un hito hasta fondear todo. Probar fondeando 10, 30 y 60 y liberando el hito 0.
 2. **Varios fondeos de distintos signers** en un mismo escrow: sin evidencia (el fondeo falla sin USDC).
-3. Forma del XDR de `fund-escrow` (se espera `invokeHostFunction` transfer) y confirmación de `balance` tras fondear.
+3. Forma del XDR de `fund-escrow` (observada en testnet): `fund_escrow(address del aportante, datos del escrow, i128 en stroops)`; Horizon muestra la transferencia en `asset_balance_changes`. Pendiente: confirmación de `balance` tras fondear.
 4. TTL de contratos (`extend-ttl` existe).
 5. Si `amount` de `fund-escrow` usa la misma unidad que los hitos (se asume que sí).
 

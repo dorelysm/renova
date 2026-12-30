@@ -116,7 +116,8 @@ export type AporteRegistrado = {
   metaAlcanzada: boolean;
 };
 
-export type Reserva = { id: string; estado: "pendiente" | "confirmado"; repetido: boolean };
+/** `previo`: ya había una fila 'pendiente' con ese tx_hash (es un reintento; una 'fallido' cuenta como primer envío). */
+export type Reserva = { id: string; estado: "pendiente" | "confirmado"; repetido: boolean; previo: boolean };
 
 async function conTransaccion<T>(ex: Ejecutor, fn: () => Promise<T>): Promise<T> {
   await ex.query("BEGIN");
@@ -157,8 +158,8 @@ export async function reservarAporte(
       if (previo.campana_id !== p.campanaId || previo.donador_id !== p.donadorId) {
         throw new ErrorAporte("Ese hash de transacción ya está registrado en otro aporte.");
       }
-      if (previo.estado === "confirmado") return { id: previo.id, estado: "confirmado" as const, repetido: true };
-      if (previo.estado === "pendiente" && previo.fresco) return { id: previo.id, estado: "pendiente" as const, repetido: true };
+      if (previo.estado === "confirmado") return { id: previo.id, estado: "confirmado" as const, repetido: true, previo: false };
+      if (previo.estado === "pendiente" && previo.fresco) return { id: previo.id, estado: "pendiente" as const, repetido: true, previo: true };
     }
     // Nuevo, fallido o pendiente vencido: debe caber (sin contar su propia fila).
     const v = await puedeAportar(ex, p.campanaId, monto, ahora, p.txHash);
@@ -176,7 +177,7 @@ export async function reservarAporte(
         [p.campanaId, p.donadorId, String(p.monto), p.txHash, p.anonimo, ahora.toISOString()],
       )).rows[0].id;
     }
-    return { id, estado: "pendiente" as const, repetido: false };
+    return { id, estado: "pendiente" as const, repetido: false, previo: previo?.estado === "pendiente" };
   });
 }
 
@@ -237,33 +238,45 @@ export async function registrarAporte(
   return confirmarAporte(ex, p.txHash);
 }
 
-export type EstadoRed = "exitosa" | "fallida" | "no_encontrada" | "desconocido";
+export type EstadoRed = "exitosa" | "fallida" | "no_encontrada" | "desconocido" | "monto_distinto";
+
+/** Datos del aporte pendiente para verificar su transferencia en la red. */
+export type DatosPendiente = { monto: string; escrowId: string | null; wallet: string | null };
 
 /**
  * Reconcilia aportes 'pendiente' con más de `minSeg` segundos: consulta la red (inyectada) y
- * exitosa -> confirmado; fallida -> fallido; no_encontrada tras MIN_RESERVA minutos -> fallido.
+ * exitosa -> confirmado; fallida -> fallido; no_encontrada tras MIN_RESERVA minutos -> fallido;
+ * monto_distinto -> sigue pendiente (revisión de RS). `consultar` solo debe dar "exitosa" si la transferencia coincide.
  */
 export async function reconciliarPendientes(
   ex: Ejecutor,
-  consultar: (txHash: string) => Promise<EstadoRed>,
+  consultar: (txHash: string, datos: DatosPendiente) => Promise<EstadoRed>,
   o: { ahora?: Date; minSeg?: number; limite?: number } = {},
 ): Promise<{ revisados: number; confirmados: number; fallidos: number; sinCambio: number; errores: number }> {
   const ahora = o.ahora ?? new Date();
   const minSeg = o.minSeg ?? 120;
   const filas = (await ex.query(
-    `SELECT tx_hash, EXTRACT(EPOCH FROM ($1::timestamptz - fecha))::int AS edad FROM aporte
-      WHERE estado = 'pendiente' AND fecha <= $1::timestamptz - make_interval(secs => $2::int)
-      ORDER BY fecha LIMIT $3::int`,
+    `SELECT a.tx_hash, EXTRACT(EPOCH FROM ($1::timestamptz - a.fecha))::int AS edad,
+            a.monto_usdc, c.escrow_id, u.wallet
+       FROM aporte a
+       LEFT JOIN campana c ON c.id = a.campana_id
+       LEFT JOIN donador d ON d.id = a.donador_id
+       LEFT JOIN usuario u ON u.id = d.usuario_id
+      WHERE a.estado = 'pendiente' AND a.fecha <= $1::timestamptz - make_interval(secs => $2::int)
+      ORDER BY a.fecha LIMIT $3::int`,
     [ahora.toISOString(), minSeg, o.limite ?? 50],
   )).rows;
   const r = { revisados: filas.length, confirmados: 0, fallidos: 0, sinCambio: 0, errores: 0 };
   for (const f of filas) {
     try {
-      const est = await consultar(f.tx_hash);
+      const est = await consultar(f.tx_hash, { monto: String(f.monto_usdc), escrowId: f.escrow_id, wallet: f.wallet });
       if (est === "exitosa") { await confirmarAporte(ex, f.tx_hash); r.confirmados++; }
       else if (est === "fallida" || (est === "no_encontrada" && Number(f.edad) >= MIN_RESERVA * 60)) {
         if (await marcarAporteFallido(ex, f.tx_hash)) r.fallidos++; else r.sinCambio++;
-      } else r.sinCambio++;
+      } else {
+        if (est === "monto_distinto") console.error("[reconciliar] la transferencia no coincide; revisar:", f.tx_hash);
+        r.sinCambio++;
+      }
     } catch (e) {
       console.error("[reconciliar]", e instanceof Error ? e.message : e);
       r.errores++;
