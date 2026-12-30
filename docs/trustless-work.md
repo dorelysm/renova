@@ -41,7 +41,7 @@ La página de tipos dice que multi-release se fondea "upfront or in parts", y el
 ## Cuidados
 - Tasa fija: monto USDC = COP / 4000 (`copToUsdc`, 7 decimales).
 - Montos de hito en USDC suman el objetivo; sobrefondeo permitido por el modelo de estados.
-- Mainnet cobra 0,3 % de protocolo (no aplica en testnet).
+- Protocolo: 0,3 %. En testnet también se descontó (liberación del 21-dic: de 1 USDC, el grupo recibió 0,997).
 - Máximo 50 hitos. Errores 500 devuelven texto de causa (rol equivocado, hito ya liberado, etc.).
 - Las páginas docs y el OpenAPI difieren (roles/trustline como arreglo vs objeto, `plataformAddress`); usamos objeto y `platformAddress`, como el ejemplo del OpenAPI.
 

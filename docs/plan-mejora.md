@@ -74,11 +74,9 @@ Las tres cuentas tienen XLM y trustline de USDC; el donador, unos 226 USDC.
 - **Problema:** el grupo recibe menos que el monto del hito. Revisar si transparencia, "Auditar en la red" y los textos para donantes lo dicen.
 - **Listo cuando:** se ve el monto liberado, la comisión y lo recibido.
 
-### 2.4 Explicar cómo llega una donación (P)
-- Texto para el pitch, README y pantalla de donación:
-  > "El donante verificado elige cuánto USDC aportar. Renova prepara la transacción y el donante la firma en su wallet. El dinero queda en un contrato de garantía de la campaña en Stellar, no en manos del grupo ni de la fundación. Cuando la fundación aprueba la evidencia de un hito, se libera solo esa parte."
-- Añadir un esquema de 4 pasos en la pantalla de donar y actualizar `docs/guion-video.md`.
-- **Listo cuando:** alguien ajeno al equipo lo explica con sus palabras tras verlo.
+### 2.4 Explicar cómo llega una donación: **hecho en local**
+- Esquema de 4 pasos en la pantalla de donar, sección en `README.md` y voz en off en `docs/guion-video.md`.
+- **Falta:** verlo en el navegador con sesión de donador y que alguien ajeno al equipo lo explique con sus palabras.
 
 ## Fase 3. Seguridad y calidad
 
@@ -101,11 +99,17 @@ Las tres cuentas tienen XLM y trustline de USDC; el donador, unos 226 USDC.
 - **Luego:** RF-49 y RF-50: estado "Cancelada" con motivo, transferencia firmada por RS, hash visible en transparencia.
 - **Confirmar con la fundación:** wallet del fondo y tratamiento legal (SRS, pregunta 19 y nota v0.4).
 
-### 4.2 Ingreso con correo o Google (G, requiere decisión)
-- **Choca con "solo local":** [Pollar](https://github.com/pollar-xyz/pollar) es un servicio externo con cuenta y claves.
-- **Spike antes de integrar:** ¿firma el desafío de ingreso y el XDR de Trustless Work? ¿quién guarda las claves? Si las guarda Pollar, cambia el mensaje de no custodia.
-- **No basta:** el donante sin cripto también necesita conseguir USDC y ser verificado por RS.
-- **Toca:** tabla `usuario` (la wallet es obligatoria y única), registro, sesión y firmas.
+### 4.2 Ingreso con correo o Google (G, prueba superada, falta integrar)
+- **Idea:** la wallet de [Pollar](https://github.com/pollar-xyz/pollar) es **otra forma de firmar**, no otra identidad: no cambian `usuario.wallet`, la sesión ni los roles. El cambio se concentra en `ConectarWallet.tsx` y `firmarConWallet`, primero solo para donadores.
+- **Probado el 30-dic en testnet** (página aislada `/spike/pollar`): el servidor aceptó el desafío firmado; se activó la trustline de USDC; `fund_escrow` firmado sin enviar fue aceptado por el validador (con `skipSponsorship`: sin *fee-bump*).
+- **No probado:** enviar ese aporte a la red, el ingreso real dentro de Renova y el cierre de sesión en el servidor de Pollar.
+- **Configuración en Pollar:** módulo Wallets encendido, clave publicable, origen y URI de redirección de la aplicación.
+- **Wallet nueva, resuelto en testnet (30-dic):** con USDC en *Wallets > Tokens*, cuenta de fondeo, modo *Immediate* y 2 XLM iniciales, la wallet nace con 2 XLM y la trustline patrocinada, sin envíos a mano.
+- **Pendiente para un donante nuevo:** cómo consigue USDC (en testnet: faucet de Circle) y quién financia la cuenta de fondeo en producción.
+- **Solo vale para el modo Test:** en Live las wallets son de Turnkey (cofirmadas o de autocustodia) y firmar puede pedir un cofirmante. Repetir la prueba antes de prometer producción.
+- **Siguen pendientes:** el donante también necesita la verificación de RS; el coste de Pollar no está confirmado; la versión va fija (0.12.0) y la clave publicable se lee en el servidor.
+- **Mensajes:** en modo de prueba Pollar custodia las claves; ajustar "Renova nunca ve tu clave" para decir quién las guarda.
+- **La página de prueba no se sube ni se despliega:** sus rutas no piden sesión y usan la clave de Trustless Work.
 
 ### 4.3 Limpiar issues (P, solo cuando se decida usar GitHub)
 Parecen resueltos en el código y conviene comprobarlos: 98, 100 y 109. Siguen abiertos de verdad: 108 (fase 2; ya hubo una liberación), 56 (2.2), 25 (video). Revisar 102 y 83 (diseño). El 30 (IA) queda fuera.
