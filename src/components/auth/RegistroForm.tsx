@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useDireccionPollar } from "./pollar/direccion";
 
-export default function RegistroForm() {
-  const [rol, setRol] = useState<"grupo" | "donador">("grupo");
+export default function RegistroForm({ wallet }: { wallet: string }) {
+  const [elegido, setRol] = useState<"grupo" | "donador">("grupo");
+  // Con Google o correo solo se registran donantes (regla de interfaz, no un control de seguridad).
+  const esPollar = useDireccionPollar() === wallet;
+  const rol = esPollar ? "donador" : elegido;
   const [nombre, setNombre] = useState("");
   const [contacto, setContacto] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -38,7 +42,7 @@ export default function RegistroForm() {
       <fieldset>
         <legend className="text-sm font-medium">Quiero registrarme como</legend>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          {([["grupo", "Grupo beneficiario"], ["donador", "Donador"]] as const).map(([v, t]) => (
+          {([["grupo", "Grupo beneficiario"], ["donador", "Donador"]] as const).filter(([v]) => !esPollar || v === "donador").map(([v, t]) => (
             <label key={v} className={`cursor-pointer rounded-xl border p-4 ${rol === v ? "border-emerald-600 bg-emerald-50" : "border-slate-200"}`}>
               <input type="radio" name="rol" value={v} checked={rol === v} onChange={() => setRol(v)} className="mr-2" />
               {t}

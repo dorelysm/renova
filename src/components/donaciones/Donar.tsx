@@ -1,9 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
+import type { PollarClient } from "@pollar/core";
+import { useDireccionPollar } from "../auth/pollar/direccion";
 import { firmarConWallet, post } from "../habilitacion/firmar";
 
-export default function Donar({ campanaId, restante }: { campanaId: string; restante: number }) {
+type Pollar = { Panel: ComponentType<{ client: PollarClient; onListo: () => void }>; client: PollarClient };
+
+export default function Donar({ campanaId, restante, wallet }: { campanaId: string; restante: number; wallet: string }) {
+  const esPollar = useDireccionPollar() === wallet;
+  const [pollar, setPollar] = useState<Pollar | null>(null);
+  const [falloPollar, setFalloPollar] = useState(false);
+  const [intento, setIntento] = useState(0);
+  const [pollarListo, setPollarListo] = useState(false);
+  const marcarListo = useCallback(() => setPollarListo(true), []);
   const [monto, setMonto] = useState("");
   const [anonimo, setAnonimo] = useState(false);
   const [acepta, setAcepta] = useState(false);
@@ -13,6 +23,18 @@ export default function Donar({ campanaId, restante }: { campanaId: string; rest
   const [hash, setHash] = useState<string | null>(null);
   // XDR ya firmado cuyo registro falló: se reintenta el MISMO envío (no se firma ni se cobra de nuevo).
   const [firmado, setFirmado] = useState<{ signedXdr: string; monto: number } | null>(null);
+
+  useEffect(() => {
+    if (!esPollar) return;
+    // Solo se carga si se ingresó con Google o correo.
+    Promise.all([
+      import("../auth/pollar/cliente").then((m) => m.exigirClientePollar()),
+      import("../auth/pollar/PanelDonar"),
+    ]).then(
+      ([client, modulo]) => setPollar({ Panel: modulo.default, client }),
+      () => setFalloPollar(true),
+    );
+  }, [esPollar, intento]);
 
   async function confirmar(signedXdr: string, n: number) {
     setPaso("Enviando a la red…");
@@ -49,6 +71,12 @@ export default function Donar({ campanaId, restante }: { campanaId: string; rest
     setCargando(true);
     setError(null);
     try {
+      if (esPollar) {
+        // Antes de preparar, para no dejar un aporte pendiente si la sesión venció.
+        setPaso("Comprobando tu sesión…");
+        const { exigirClientePollar, exigirSesionDe } = await import("../auth/pollar/cliente");
+        await exigirSesionDe(await exigirClientePollar(), wallet);
+      }
       setPaso("Preparando el aporte…");
       const p = await post("/api/aportes/preparar", { campanaId, monto: n, anonimo, aceptaFondoRS: acepta });
       setPaso("Firma el aporte en tu wallet…");
@@ -75,6 +103,20 @@ export default function Donar({ campanaId, restante }: { campanaId: string; rest
   }
 
   return (
+    <>
+    {esPollar && (
+      <div className="mb-4 rounded-lg border border-slate-200 p-4 text-sm">
+        <p>Tu wallet de Google o correo (para pedir USDC de prueba):</p>
+        <p className="mt-1 break-all font-mono text-xs">{wallet}</p>
+      </div>
+    )}
+    {pollar && <pollar.Panel client={pollar.client} onListo={marcarListo} />}
+    {falloPollar && (
+      <div role="alert" className="mb-4 text-sm text-red-700">
+        <p>No se pudo cargar la firma con Google o correo.</p>
+        <button type="button" className="mt-1 underline" onClick={() => { setFalloPollar(false); setIntento((i) => i + 1); }}>Reintentar</button>
+      </div>
+    )}
     <form onSubmit={donar} className="space-y-4">
       <div>
         <label htmlFor="monto" className="block text-sm font-medium">Monto (USDC)</label>
@@ -104,7 +146,7 @@ export default function Donar({ campanaId, restante }: { campanaId: string; rest
           Entiendo y acepto
         </label>
       </div>
-      <button type="submit" disabled={cargando || firmado !== null || !acepta} className="rounded-lg bg-emerald-700 px-5 py-2.5 font-medium text-white hover:bg-emerald-800 disabled:opacity-60">
+      <button type="submit" disabled={cargando || firmado !== null || !acepta || (esPollar && !pollarListo)} className="rounded-lg bg-emerald-700 px-5 py-2.5 font-medium text-white hover:bg-emerald-800 disabled:opacity-60">
         {cargando ? paso || "Procesando…" : "Aportar"}
       </button>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
@@ -117,5 +159,6 @@ export default function Donar({ campanaId, restante }: { campanaId: string; rest
         </div>
       )}
     </form>
+    </>
   );
 }

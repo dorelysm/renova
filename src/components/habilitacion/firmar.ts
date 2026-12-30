@@ -1,5 +1,17 @@
+import { direccionPollar } from "../auth/pollar/direccion";
+
 // Solo navegador: firma un XDR con la wallet del usuario (la plataforma nunca ve claves privadas).
 export async function firmarConWallet(xdr: string): Promise<string> {
+  const pollar = direccionPollar();
+  if (pollar) {
+    const { elegirFirmante } = await import("@/lib/stellar/firmante");
+    const firmante = elegirFirmante(xdr, pollar);
+    if (firmante === "ilegible") throw new Error("No se pudo leer la transacción para firmarla.");
+    if (firmante === "pollar") {
+      const { firmarConPollar } = await import("../auth/pollar/cliente");
+      return firmarConPollar(xdr, pollar);
+    }
+  }
   const { StellarWalletsKit } = await import("@creit.tech/stellar-wallets-kit/sdk");
   const { defaultModules } = await import("@creit.tech/stellar-wallets-kit/modules/utils");
   const { Networks } = await import("@creit.tech/stellar-wallets-kit/types");

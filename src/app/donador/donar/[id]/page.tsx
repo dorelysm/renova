@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { exigirDonadorVerificado } from "@/lib/auth/donador";
 import { db } from "@/lib/db";
+import { clavePollar } from "@/lib/pollar";
 import { metaUsdc, montoFondeado, restante } from "@/lib/dominio/donaciones";
 import Donar from "@/components/donaciones/Donar";
 import Cargando from "@/components/Cargando";
@@ -14,7 +15,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  await exigirDonadorVerificado();
+  const usuario = await exigirDonadorVerificado();
   const c = (await db().query(
     "SELECT id, titulo, estado, (plazo_financiacion IS NULL OR plazo_financiacion <= now()) AS vencida, escrow_id FROM campana WHERE id = $1 AND estado IN ('publicada','en_ejecucion')",
     [id],
@@ -35,7 +36,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       </dl>
       <div className="mt-6">
         {abierta ? (
-          <Donar campanaId={id} restante={resto} />
+          <Donar campanaId={id} restante={resto} wallet={usuario.wallet} />
         ) : (
           <p className="rounded-lg border border-slate-200 p-4 text-slate-700">
             {!c.escrow_id ? "La campaña aún no tiene escrow." : c.estado !== "publicada" || resto <= 0 ? "Esta campaña ya no recibe aportes." : "El plazo de financiación terminó."}
@@ -47,7 +48,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           <h2 className="font-semibold">Cómo llega tu donación</h2>
           <ol className="mt-1 list-decimal space-y-1 pl-5">
             <li>Tú, donante verificado, eliges cuánto USDC aportar.</li>
-            <li>Renova prepara la transacción y tú la firmas en tu wallet. Renova nunca ve tu clave.</li>
+            <li>Renova prepara la transacción y tú la firmas en tu wallet. Renova nunca ve tu clave.{clavePollar() && " Si entraste con Google o correo, firmas con la wallet cuya clave guarda Pollar, que además puede firmar con ella en tu nombre. Renova no ve la clave."}</li>
             <li>El dinero queda en un contrato de garantía (escrow) de esa campaña en Stellar. No pasa al grupo de una vez: se libera por partes y solo la fundación puede liberarlo.</li>
             <li>El grupo sube la evidencia de un hito y firma que está completado; la fundación la revisa, la aprueba y libera solo esa parte (menos una pequeña comisión del servicio de escrow).</li>
           </ol>

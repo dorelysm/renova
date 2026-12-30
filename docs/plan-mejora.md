@@ -99,7 +99,10 @@ Las tres cuentas tienen XLM y trustline de USDC; el donador, unos 226 USDC.
 - **Luego:** RF-49 y RF-50: estado "Cancelada" con motivo, transferencia firmada por RS, hash visible en transparencia.
 - **Confirmar con la fundación:** wallet del fondo y tratamiento legal (SRS, pregunta 19 y nota v0.4).
 
-### 4.2 Ingreso con correo o Google (G, prueba superada, falta integrar)
+### 4.2 Ingreso con correo o Google (G, integrado y probado en local)
+- **Hecho (30-dic):** botón en `/ingresar` para donadores, firma con Pollar según la dirección, avisos de custodia, cierre de sesión; la página de prueba se borró.
+- **Probado en el navegador (30-dic):** ingreso, registro, recarga, salida e ingreso con wallet propia.
+- **Falta:** una donación completa con Pollar; cabecera CSP (fase 3); los modales de Pollar salen en inglés.
 - **Idea:** la wallet de [Pollar](https://github.com/pollar-xyz/pollar) es **otra forma de firmar**, no otra identidad: no cambian `usuario.wallet`, la sesión ni los roles. El cambio se concentra en `ConectarWallet.tsx` y `firmarConWallet`, primero solo para donadores.
 - **Probado el 30-dic en testnet** (página aislada `/spike/pollar`): el servidor aceptó el desafío firmado; se activó la trustline de USDC; `fund_escrow` firmado sin enviar fue aceptado por el validador (con `skipSponsorship`: sin *fee-bump*).
 - **No probado:** enviar ese aporte a la red, el ingreso real dentro de Renova y el cierre de sesión en el servidor de Pollar.
@@ -108,8 +111,7 @@ Las tres cuentas tienen XLM y trustline de USDC; el donador, unos 226 USDC.
 - **Pendiente para un donante nuevo:** cómo consigue USDC (en testnet: faucet de Circle) y quién financia la cuenta de fondeo en producción.
 - **Solo vale para el modo Test:** en Live las wallets son de Turnkey (cofirmadas o de autocustodia) y firmar puede pedir un cofirmante. Repetir la prueba antes de prometer producción.
 - **Siguen pendientes:** el donante también necesita la verificación de RS; el coste de Pollar no está confirmado; la versión va fija (0.12.0) y la clave publicable se lee en el servidor.
-- **Mensajes:** en modo de prueba Pollar custodia las claves; ajustar "Renova nunca ve tu clave" para decir quién las guarda.
-- **La página de prueba no se sube ni se despliega:** sus rutas no piden sesión y usan la clave de Trustless Work.
+- **Custodia:** en modo de prueba Pollar guarda la clave y puede firmar con ella; ya se dice en `/ingresar`, la pantalla de donar y el README.
 
 ### 4.3 Limpiar issues (P, solo cuando se decida usar GitHub)
 Parecen resueltos en el código y conviene comprobarlos: 98, 100 y 109. Siguen abiertos de verdad: 108 (fase 2; ya hubo una liberación), 56 (2.2), 25 (video). Revisar 102 y 83 (diseño). El 30 (IA) queda fuera.

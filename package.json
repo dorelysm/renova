@@ -42,12 +42,15 @@
     "test:auditoria": "node scripts/test-auditoria.mjs",
     "test:necesidades": "node scripts/test-necesidades.mjs",
     "test:xdr": "node scripts/test-xdr-escrow.mjs",
-    "test:transferencia": "node scripts/test-transferencia.mjs"
+    "test:transferencia": "node scripts/test-transferencia.mjs",
+    "test:firmante": "node scripts/test-firmante.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",
     "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@pollar/core": "0.12.0",
+    "@pollar/react": "0.12.0",
     "@stellar/stellar-sdk": "^17.5.0",
     "jose": "^6.3.1",
     "next": "16.5.3",

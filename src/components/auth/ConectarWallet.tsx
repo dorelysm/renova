@@ -30,6 +30,7 @@ export default function ConectarWallet() {
       const firmado = await firmarDesafio();
       if ("error" in firmado) {
         setError(firmado.error);
+        setCargando(false);
         return;
       }
       const res = await fetch("/api/auth/verify", {
@@ -40,13 +41,14 @@ export default function ConectarWallet() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError("No se pudo verificar la firma. Intenta de nuevo.");
+        setCargando(false);
         return;
       }
       window.location.assign(data.registro ? "/registro" : data.destino ?? "/");
+      return; // El botón sigue desactivado mientras navega.
     } catch {
       // Cerrar el modal o rechazar la firma también cae aquí.
       setError("No se completó la conexión con la wallet.");
-    } finally {
       setCargando(false);
     }
   }
