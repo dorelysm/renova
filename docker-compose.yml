@@ -1,0 +1,84 @@
+# Despliegue SOLO LOCAL. Arrancar con:  docker compose up -d --build
+# La app queda en http://localhost:3001 (el puerto 3000 del host lo usa otro proyecto).
+# Las contraseñas de aquí son solo para esta máquina.
+name: renova
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: renova
+      POSTGRES_PASSWORD: renova-local-db
+      POSTGRES_DB: renova
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: el servidor temporal de inicialización solo escucha en el socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "renova", "-d", "renova"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  s3:
+    # minio/minio ya no se puede descargar; se usa el build archivado de Bitnami, fijado por digest.
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5@sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20
+    environment:
+      MINIO_ROOT_USER: renova
+      MINIO_ROOT_PASSWORD: renova-local-s3
+      MINIO_DEFAULT_BUCKETS: renova-evidencias
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - s3-data:/bitnami/minio/data
+    networks:
+      default:
+        aliases:
+          # Las URL firmadas usan este host: resuelve en el navegador y entre contenedores.
+          - s3.localhost
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live && test -d /bitnami/minio/data/renova-evidencias"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.local
+    ports:
+      - "127.0.0.1:3001:3000"
+    # .env.docker (ignorado por git) guarda lo propio de este despliegue, p. ej. AUTH_SECRET.
+    env_file:
+      - .env
+      - path: .env.docker
+        required: false
+    # Tienen prioridad sobre .env: nunca se usan los valores de Railway.
+    environment:
+      DATABASE_URL: postgres://renova:renova-local-db@db:5432/renova?sslmode=disable
+      BUCKET_ENDPOINT: http://s3.localhost:9000
+      BUCKET_NAME: renova-evidencias
+      BUCKET_ACCESS_KEY_ID: renova
+      BUCKET_SECRET_ACCESS_KEY: renova-local-s3
+      BUCKET_REGION: us-east-1
+      BUCKET_URL_STYLE: path
+      SEED_DEMO: "true"
+      SEED_DEMO_SIMULADO: "true"
+      STELLAR_NETWORK: testnet
+      NEXT_PUBLIC_STELLAR_NETWORK: testnet
+      NEXT_PUBLIC_BASE_URL: http://localhost:3001
+    depends_on:
+      db:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+volumes:
+  db-data:
+  s3-data:

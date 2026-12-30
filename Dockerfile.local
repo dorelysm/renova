@@ -1,0 +1,31 @@
+# Solo para el despliegue local con docker-compose.yml (no lo usa Railway).
+FROM node:22-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+# package-lock.json se generó con npm 11; el npm 10 de node:22 lo rechaza.
+RUN npx -y npm@11.13.0 ci
+
+# El build no necesita base de datos ni secretos.
+FROM deps AS build
+ENV NEXT_TELEMETRY_DISABLED=1
+# Las variables NEXT_PUBLIC_* quedan fijadas en el bundle durante el build.
+ENV NEXT_PUBLIC_STELLAR_NETWORK=testnet
+# Puerto del host publicado en docker-compose.yml.
+ENV NEXT_PUBLIC_BASE_URL=http://localhost:3001
+COPY . .
+RUN npm run build
+
+FROM node:22-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json next.config.ts tsconfig.json ./
+COPY public ./public
+# scripts/ y db/ los usa `npm start` (migraciones y seed).
+COPY scripts ./scripts
+COPY db ./db
+COPY --from=build --chown=node:node /app/.next ./.next
+USER node
+EXPOSE 3000
+CMD ["npm", "start"]

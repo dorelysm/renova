@@ -1,0 +1,11 @@
+.env*
+!.env.example
+.git
+.claude
+node_modules
+.next
+*.pdf
+fotos-portadas
+# Solo los PNG de la raíz (public/ y scripts/demo-imagenes se incluyen)
+*.png
+*.tsbuildinfo
