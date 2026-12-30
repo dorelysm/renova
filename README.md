@@ -24,6 +24,15 @@ Ningún dato personal va a la blockchain: solo direcciones de wallet, montos, ha
 
 **Quién usa qué.** *Grupo beneficiario:* se forma, activa su sello, crea campañas, sube evidencias y arma su perfil. *Reciclando Sonrisas:* marca cursos, aprueba grupos y campañas, revisa evidencias, libera fondos y emite certificados. *Donador:* dona y ve en qué se usó su aporte. *Administrador:* gestiona usuarios y parámetros. *Público:* ve campañas, perfiles, transparencia y verifica sellos sin cuenta.
 
+## Cómo llega tu donación
+
+1. Tú, donante verificado, eliges cuánto USDC aportar.
+2. Renova prepara la transacción y tú la firmas en tu wallet. Renova nunca ve tu clave.
+3. El dinero queda en un contrato de garantía (escrow) de esa campaña en Stellar. No pasa al grupo de una vez: se libera por partes y solo la fundación puede liberarlo.
+4. El grupo sube la evidencia de un hito y firma que está completado; la fundación la revisa, la aprueba y libera solo esa parte (menos una pequeña comisión del servicio de escrow).
+
+Los montos en pesos (COP) son una referencia calculada con la tasa congelada de la campaña; las donaciones se hacen en USDC de testnet.
+
 ## Lo que nos diferencia
 
 - **Dinero retenido, no prometido.** Los aportes viven en un escrow multi-release de Trustless Work: un release por hito, y ninguno sale sin evidencia aprobada.

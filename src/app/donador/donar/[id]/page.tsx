@@ -42,6 +42,17 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           </p>
         )}
       </div>
+      {abierta && (
+        <section className="mt-8 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
+          <h2 className="font-semibold">Cómo llega tu donación</h2>
+          <ol className="mt-1 list-decimal space-y-1 pl-5">
+            <li>Tú, donante verificado, eliges cuánto USDC aportar.</li>
+            <li>Renova prepara la transacción y tú la firmas en tu wallet. Renova nunca ve tu clave.</li>
+            <li>El dinero queda en un contrato de garantía (escrow) de esa campaña en Stellar. No pasa al grupo de una vez: se libera por partes y solo la fundación puede liberarlo.</li>
+            <li>El grupo sube la evidencia de un hito y firma que está completado; la fundación la revisa, la aprueba y libera solo esa parte (menos una pequeña comisión del servicio de escrow).</li>
+          </ol>
+        </section>
+      )}
       <section className="mt-8 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
         <h2 className="font-semibold">Para aportar en la red de pruebas necesitas</h2>
         <ul className="mt-1 list-disc pl-5">
