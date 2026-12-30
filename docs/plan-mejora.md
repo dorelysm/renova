@@ -38,7 +38,7 @@ docker compose up -d --build
 | Los aportes que no coinciden quedan pendientes solo con un log, y 50 atascados bloquearían la reconciliación | `src/lib/dominio/donaciones.ts` | M |
 | Nada llama solo a la reconciliación | `api/aportes/reconciliar` | P |
 | Faltan pruebas de las rutas de confirmar y reconciliar; acotar la espera a Horizon | rutas de aportes, `horizon.ts` | M |
-| Validar igual de estricto el despliegue y los pasos de hito. Formas vistas en testnet: `change_milestone_status(contrato, [{evidence, index, status}], firmante)` y `release_milestone_funds(contrato, firmante, dirección, índice)` en Horizon (el contrato no es argumento); `approve` no se ha observado. Actualizar el comentario inicial del archivo | `src/lib/stellar/xdr-escrow.ts` | M |
+| Validar igual de estricto el despliegue y los pasos de hito. Formas vistas en testnet: `change_milestone_status(contrato, [{evidence, index, status}], firmante)` y `release_milestone_funds(contrato, firmante, dirección, índice)` en Horizon (el contrato no es argumento); `approve_milestone(índice, aprobador)` (visto en el caso del 30-dic). Actualizar el comentario inicial del archivo | `src/lib/stellar/xdr-escrow.ts` | M |
 
 ### 1.3 Aprobar solo la evidencia que RS vio (P-M)
 - **Problema:** el grupo puede subir archivos mientras RS revisa, y "Aprobar" aprueba todos los pendientes del hito.
@@ -56,7 +56,8 @@ Las tres cuentas tienen XLM y trustline de USDC; el donador, unos 226 USDC.
 - `GATM…` no tiene activadas las banderas de emisor. Hay que configurarlas en `/rs/habilitacion`.
 - El sello que hoy tiene el grupo es de un emisor anterior (`GAG7…`). En el caso completo se emite uno nuevo con `GATM…`.
 
-### 2.1 Ejecutar y documentar el recorrido (M, requiere firmas en la wallet)
+### 2.1 Ejecutar y documentar el recorrido: **hecho en local (30-dic)**
+Resultado y transacciones en [`caso-testnet.md`](caso-testnet.md). Los pasos seguidos:
 1. RS completa los cursos que falten de "Colectivo demo Atlántico" (hoy "en formación"); el grupo activa el sello; RS lo aprueba.
 2. El grupo crea una campaña de 200.000 COP (el mínimo) con 3 hitos; RS la aprueba (crea el escrow) y la publica.
 3. El donador verificado aporta hasta el 100 %.
@@ -102,10 +103,11 @@ Las tres cuentas tienen XLM y trustline de USDC; el donador, unos 226 USDC.
 ### 4.2 Ingreso con correo o Google (G, integrado y probado en local)
 - **Hecho (30-dic):** botón en `/ingresar` para donadores, firma con Pollar según la dirección, avisos de custodia, cierre de sesión; la página de prueba se borró.
 - **Probado en el navegador (30-dic):** ingreso, registro, recarga, salida e ingreso con wallet propia.
-- **Falta:** una donación completa con Pollar; cabecera CSP (fase 3); los modales de Pollar salen en inglés.
+- **Donación con Pollar probada (30-dic):** 10 USDC confirmados desde la pantalla de donar.
+- **Falta:** cabecera CSP (fase 3); los modales de Pollar salen en inglés.
 - **Idea:** la wallet de [Pollar](https://github.com/pollar-xyz/pollar) es **otra forma de firmar**, no otra identidad: no cambian `usuario.wallet`, la sesión ni los roles. El cambio se concentra en `ConectarWallet.tsx` y `firmarConWallet`, primero solo para donadores.
 - **Probado el 30-dic en testnet** (página aislada `/spike/pollar`): el servidor aceptó el desafío firmado; se activó la trustline de USDC; `fund_escrow` firmado sin enviar fue aceptado por el validador (con `skipSponsorship`: sin *fee-bump*).
-- **No probado:** enviar ese aporte a la red, el ingreso real dentro de Renova y el cierre de sesión en el servidor de Pollar.
+- **No probado:** que Pollar revoque la sesión en su servidor al salir, y el modo Live.
 - **Configuración en Pollar:** módulo Wallets encendido, clave publicable, origen y URI de redirección de la aplicación.
 - **Wallet nueva, resuelto en testnet (30-dic):** con USDC en *Wallets > Tokens*, cuenta de fondeo, modo *Immediate* y 2 XLM iniciales, la wallet nace con 2 XLM y la trustline patrocinada, sin envíos a mano.
 - **Pendiente para un donante nuevo:** cómo consigue USDC (en testnet: faucet de Circle) y quién financia la cuenta de fondeo en producción.
