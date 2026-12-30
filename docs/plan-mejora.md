@@ -1,0 +1,132 @@
+# Plan de mejora de Renova (trabajo local)
+
+**Objetivo:** cerrar el feedback del jurado y los pendientes. **Sin fecha:** va por orden de prioridad.
+**Regla:** nada sale de este equipo (sin push, PR, issues ni Railway). Sí se usan Stellar testnet y Trustless Work.
+**Base:** revisión del 30-dic-2026. Tamaño: P (horas), M (1 a 2 días), G (más de 2 días); son estimaciones.
+
+## Entorno local
+
+```powershell
+docker compose up -d --build
+```
+
+- App: http://localhost:3001 (el 3000 lo usa otro proyecto). Usar `localhost`, no la IP.
+- Base de datos y almacenamiento (MinIO) locales; no tocan Railway.
+- Wallets y `AUTH_SECRET` en `.env.docker` (ignorado por git). Tras editarlo: `docker compose up -d` (`restart` no lo relee).
+- Los datos `SIMULADO-` no existen en la cadena: sus enlaces y evidencias no abren.
+- Falta `SEED_GRUPO2_WALLET` y `SEED_DONADOR2_WALLET`: por eso no hay campaña "Tambores" lista para aprobar ni donante pendiente.
+
+## Fase 1. Lo que hoy puede dar una impresión falsa o fallar en vivo
+
+### 1.1 Decir la verdad sobre el Fondo de RS (P)
+- **Problema:** el donador acepta que lo no liberado pasa al Fondo de RS, pero no hay forma de cancelar una campaña ni de mover fondos. `README.md` lo presenta como hecho; el SRS lo marca "propuesto".
+- **Archivos:** `README.md`, pantalla de donación, `src/lib/dominio/donaciones.ts:277`.
+- **Listo cuando:** ningún texto promete algo que el sistema no hace.
+
+### 1.2 Validación del monto de cada aporte: **corregida en local** (30-dic, sin commit)
+- **Era:** un donante podía aportar una cantidad mínima y registrar el valor de un hito.
+- **Ahora:** se exige la forma exacta `fund_escrow(aportante, datos, monto)` y se comprueba en la red la transferencia (USDC, origen, destino y monto) antes de confirmar, también al reconciliar.
+- **Verificado:** pruebas automáticas y los 4 aportes reales de testnet. Falta un aporte nuevo firmado con la wallet (paso 2.1).
+- **El código de `main` conserva el fallo** hasta que se suba el cambio. Los aportes de allí se pueden contrastar con "Auditar en la red".
+
+**Pendiente de esta parte (no permite inflar montos):**
+| Mejora | Dónde | Tam. |
+|---|---|---|
+| ~~Un reenvío dudoso puede marcar como fallido un aporte que sí llegó~~ **Corregido en local** | `src/lib/trustless/envio.ts` | - |
+| Casos límite que quedan: dos envíos simultáneos; un XDR sin vencimiento que llegue después de 15 min; reintentar tras vencer pide firmar de nuevo sin consultar la red | `aportes/confirmar`, `xdr-escrow.ts` | P |
+| Un envío que nunca llegó queda en "Reintentar registro" hasta recargar la página | `src/components/donaciones/Donar.tsx` | P |
+| Los aportes que no coinciden quedan pendientes solo con un log, y 50 atascados bloquearían la reconciliación | `src/lib/dominio/donaciones.ts` | M |
+| Nada llama solo a la reconciliación | `api/aportes/reconciliar` | P |
+| Faltan pruebas de las rutas de confirmar y reconciliar; acotar la espera a Horizon | rutas de aportes, `horizon.ts` | M |
+| Validar igual de estricto el despliegue y los pasos de hito. Formas vistas en testnet: `change_milestone_status(contrato, [{evidence, index, status}], firmante)` y `release_milestone_funds(contrato, firmante, dirección, índice)` en Horizon (el contrato no es argumento); `approve` no se ha observado. Actualizar el comentario inicial del archivo | `src/lib/stellar/xdr-escrow.ts` | M |
+
+### 1.3 Aprobar solo la evidencia que RS vio (P-M)
+- **Problema:** el grupo puede subir archivos mientras RS revisa, y "Aprobar" aprueba todos los pendientes del hito.
+- **Archivos:** `src/lib/dominio/evidencias.ts` (`revisarHito`).
+- **Listo cuando:** la aprobación envía los ids revisados y, si hay archivos que RS no vio, se rechaza y RS recarga la pantalla.
+
+## Fase 2. Caso completo en testnet (lo que habría puesto en el podio)
+
+**Ya ocurrió una vez, con un hito:** el 21-dic se liberó 1 USDC en testnet (el grupo recibió 0,997 y 0,003 fueron a otra cuenta, al parecer la comisión de Trustless Work). Falta el caso con **todos** los hitos.
+
+Las tres cuentas tienen XLM y trustline de USDC; el donador, unos 226 USDC.
+
+**Antes de empezar:**
+- Solo hay 3 wallets. No hay una de RS aparte: la de administrador (`GATM…`) hace también de RS y es la que emite el sello.
+- `GATM…` no tiene activadas las banderas de emisor. Hay que configurarlas en `/rs/habilitacion`.
+- El sello que hoy tiene el grupo es de un emisor anterior (`GAG7…`). En el caso completo se emite uno nuevo con `GATM…`.
+
+### 2.1 Ejecutar y documentar el recorrido (M, requiere firmas en la wallet)
+1. RS completa los cursos que falten de "Colectivo demo Atlántico" (hoy "en formación"); el grupo activa el sello; RS lo aprueba.
+2. El grupo crea una campaña de 200.000 COP (el mínimo) con 3 hitos; RS la aprueba (crea el escrow) y la publica.
+3. El donador verificado aporta hasta el 100 %.
+4. Por cada hito: evidencia, firma "completado" del grupo, aprobación y liberación de RS.
+5. "Auditar en la red" con todo en "coincide".
+
+- **Registrar:** el hash de cada transacción en `docs/caso-testnet.md`.
+- **Listo cuando:** los 3 hitos están liberados y cualquiera puede comprobarlo en el explorador.
+- **Depende de:** Trustless Work disponible.
+
+### 2.2 Ancla en especie firmada desde la wallet de administrador (P, issue 56)
+- **Listo cuando:** la operación `manageData` de validación y la de entrega se ven en el explorador.
+
+### 2.3 Mostrar la comisión del escrow (P)
+- **Problema:** el grupo recibe menos que el monto del hito. Revisar si transparencia, "Auditar en la red" y los textos para donantes lo dicen.
+- **Listo cuando:** se ve el monto liberado, la comisión y lo recibido.
+
+### 2.4 Explicar cómo llega una donación (P)
+- Texto para el pitch, README y pantalla de donación:
+  > "El donante verificado elige cuánto USDC aportar. Renova prepara la transacción y el donante la firma en su wallet. El dinero queda en un contrato de garantía de la campaña en Stellar, no en manos del grupo ni de la fundación. Cuando la fundación aprueba la evidencia de un hito, se libera solo esa parte."
+- Añadir un esquema de 4 pasos en la pantalla de donar y actualizar `docs/guion-video.md`.
+- **Listo cuando:** alguien ajeno al equipo lo explica con sus palabras tras verlo.
+
+## Fase 3. Seguridad y calidad
+
+| # | Mejora | Evidencia | Listo cuando | Tam. |
+|---|---|---|---|---|
+| 3.1 | Limitar tamaño y frecuencia de subidas | `api/imagenes/route.ts:11`, `api/evidencias/subir/route.ts:12` | Un archivo grande se rechaza sin leerlo entero | M |
+| 3.2 | IP real en el límite de intentos | `src/lib/auth/seguridad.ts:43` (usa la primera de `X-Forwarded-For`) | No se evade cambiando la cabecera | P |
+| 3.3 | Dependencias: `npm audit` reporta vulnerabilidades (15 altas según la auditoría) | `package.json` | Altas resueltas o justificadas; **sin** `audit fix --force` | M |
+| 3.4 | Verificar TLS de la base fuera de local | `src/lib/db.ts:9`, `scripts/lib/connect.mjs:6` | Se valida el certificado | P |
+| 3.5 | Cabeceras de seguridad y errores genéricos | `next.config.ts`; rutas de habilitación y ancla | Cabeceras presentes; no se devuelve `e.message` | P |
+| 3.6 | Privacidad: el donador ve el detalle del lugar | `src/app/donador/especie/page.tsx:17`; RF-56 lo reserva a grupo y RS | Se ajusta el código o el requisito | P |
+| 3.7 | Portada publicada reemplazable sin revisión | `src/lib/dominio/imagenes.ts:52` | Restringido por estado o revisable | P |
+| 3.8 | Un solo comando para todas las pruebas, y CI cuando se quiera subir a GitHub | 31 scripts `test:*`; no hay `.github` | `npm test` pasa en local | P |
+| 3.9 | Docker: `.env*` en subcarpetas, apagado limpio, imágenes fijadas, reemplazo de MinIO archivado | `.dockerignore`, `docker-compose.yml` | Hecho o aceptado por ser solo local | P |
+
+## Fase 4. Pendientes funcionales
+
+### 4.1 Cancelación y Fondo de RS (G)
+- **Primero, un spike:** según la documentación de Trustless Work, quien resuelve una disputa [no puede abrirla](https://docs.trustlesswork.com/trustless-work/api-rest/deploy-1/change-dispute-flag). Hoy aprobador, firmante de liberación y resolutor son RS (`docs/trustless-work.md:27`), así que habrá que ver quién la abre o cambiar los roles.
+- **Luego:** RF-49 y RF-50: estado "Cancelada" con motivo, transferencia firmada por RS, hash visible en transparencia.
+- **Confirmar con la fundación:** wallet del fondo y tratamiento legal (SRS, pregunta 19 y nota v0.4).
+
+### 4.2 Ingreso con correo o Google (G, requiere decisión)
+- **Choca con "solo local":** [Pollar](https://github.com/pollar-xyz/pollar) es un servicio externo con cuenta y claves.
+- **Spike antes de integrar:** ¿firma el desafío de ingreso y el XDR de Trustless Work? ¿quién guarda las claves? Si las guarda Pollar, cambia el mensaje de no custodia.
+- **No basta:** el donante sin cripto también necesita conseguir USDC y ser verificado por RS.
+- **Toca:** tabla `usuario` (la wallet es obligatoria y única), registro, sesión y firmas.
+
+### 4.3 Limpiar issues (P, solo cuando se decida usar GitHub)
+Parecen resueltos en el código y conviene comprobarlos: 98, 100 y 109. Siguen abiertos de verdad: 108 (fase 2; ya hubo una liberación), 56 (2.2), 25 (video). Revisar 102 y 83 (diseño). El 30 (IA) queda fuera.
+
+## Fase 5. Usabilidad
+
+Observado hoy en la app local, sin sesión:
+
+| # | Observación | Mejora | Tam. |
+|---|---|---|---|
+| 5.1 | "Meta (personas o unidades)" muestra 600.000, igual que el presupuesto (datos simulados). El formulario define meta como personas o unidades; el SRS, como dinero | Alinear la definición y corregir la seed (`scripts/lib/demo-simulado.mjs`) | P |
+| 5.2 | El detalle de campaña tiene dos enlaces de volver seguidos en móvil | Dejar uno | P |
+| 5.3 | Transparencia dice que cada movimiento enlaza a su transacción, pero los simulados no | Marcarlos visiblemente como simulados | P |
+| 5.4 | Se mezclan COP (listado) y USDC (transparencia) | Mostrar ambos con la tasa congelada | P-M |
+| 5.5 | Ingresar pide wallet sin guiar a quien no tiene | Guía paso a paso: instalar, testnet, fondear | M |
+| 5.6 | Un texto de RS dice que la tasa se congela "al publicar"; es al aprobar | Corregir (`src/app/rs/campanas/AccionesRevision.tsx:35`) | P |
+
+**Falta revisar:** pantallas con sesión (donador, grupo, RS), teclado y contraste. Probar con 3 a 5 personas de la fundación.
+
+## Orden sugerido
+
+1.1 → 1.3 → 2.1 → 2.2 → 2.3 → 2.4 → fase 3 → 5 → 4.1 → 4.2
+
+La demo publicada respondía 404 el 29-dic. Queda fuera por la regla de trabajo local; conviene decidirlo antes de compartir el enlace.
