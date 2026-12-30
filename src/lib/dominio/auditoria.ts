@@ -3,7 +3,34 @@
 // Sin imports de runtime para poder probarla con node (scripts/test-auditoria.mjs).
 
 /** Lo leído de la red para una transacción: null = Horizon dice que no existe; "desconocido" = no se pudo consultar. */
-export type TxRed = { exitosa: boolean; acreditado: number; debitado: number } | null | "desconocido";
+export type TxRed = ({ exitosa: boolean } & MovimientosTx) | null | "desconocido";
+
+/** USDC que movió una transacción; recibidoGrupo = acreditado en la wallet del grupo (se omite si no se buscó). */
+export type MovimientosTx = { acreditado: number; debitado: number; recibidoGrupo?: number };
+
+// USDC de testnet (Circle), el mismo que usa el escrow de Trustless Work.
+export const USDC_CODIGO = "USDC";
+export const USDC_EMISOR = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+
+export type Efecto = { type?: string; account?: string; asset_code?: string; asset_issuer?: string; amount?: string; contract?: string };
+
+/**
+ * Suma los efectos en USDC de una transacción: lo que entró y salió del escrow (efectos de contrato) y lo que llegó
+ * a la wallet del grupo (account_credited, que no trae `contract`).
+ */
+export function sumarEfectos(efectos: Efecto[], escrowId: string | null, grupoWallet: string | null): MovimientosTx {
+  let acreditado = 0;
+  let debitado = 0;
+  let recibidoGrupo = 0;
+  for (const e of efectos) {
+    if (e.asset_code !== USDC_CODIGO || e.asset_issuer !== USDC_EMISOR) continue;
+    if (grupoWallet && e.type === "account_credited" && e.account === grupoWallet) recibidoGrupo += Number(e.amount);
+    if (!e.contract || e.contract !== escrowId) continue;
+    if (e.type === "contract_credited") acreditado += Number(e.amount);
+    if (e.type === "contract_debited") debitado += Number(e.amount);
+  }
+  return { acreditado, debitado, recibidoGrupo };
+}
 
 export type DatosRed = {
   txs: Record<string, TxRed>;
@@ -30,6 +57,10 @@ export type FilaAuditoria = {
   enRed: number | null;
   estado: EstadoFila;
   txHash: string | null;
+  /** Solo en liberaciones y leído de la red: USDC que llegó a la wallet del grupo. */
+  recibioGrupo?: number;
+  /** Debitado del escrow menos lo que recibió el grupo. */
+  comision?: number;
 };
 
 export type Auditoria = {
@@ -41,6 +72,14 @@ export const PREFIJO_SIMULADO = "SIMULADO-";
 const TOLERANCIA = 1e-6; // los montos de Stellar tienen 7 decimales
 
 const igual = (a: number, b: number) => Math.abs(a - b) <= TOLERANCIA;
+const redondear = (n: number) => Math.round(n * 1e7) / 1e7;
+
+/** Neto y comisión de una liberación; vacío si la red no muestra un abono válido al grupo (nunca se inventa). */
+function netoYComision({ debitado, recibidoGrupo }: MovimientosTx): { recibioGrupo?: number; comision?: number } {
+  if (!recibidoGrupo || !(recibidoGrupo > 0) || !(debitado > 0)) return {};
+  const comision = redondear(debitado - recibidoGrupo);
+  return comision >= 0 ? { recibioGrupo: redondear(recibidoGrupo), comision } : {};
+}
 export const esHashReal = (h: string | null | undefined): h is string => !!h && /^[0-9a-f]{64}$/i.test(h);
 
 /** Hashes reales que hay que consultar en Horizon (los simulados y los vacíos se saltan). */
@@ -59,8 +98,8 @@ function filaTx(concepto: string, enBase: number | null, hash: string | null, da
   if (tx === null) return f("no_encontrada", null);
   if (!tx.exitosa) return f("difiere", 0);
   const enRed = tx[campo];
-  if (enBase == null) return f("sin_dato", enRed);
-  return f(igual(enBase, enRed) ? "coincide" : "difiere", enRed);
+  const fila = enBase == null ? f("sin_dato", enRed) : f(igual(enBase, enRed) ? "coincide" : "difiere", enRed);
+  return campo === "debitado" ? { ...fila, ...netoYComision(tx) } : fila;
 }
 
 export function compararAuditoria(e: EntradaAuditoria, datos: DatosRed): Auditoria {

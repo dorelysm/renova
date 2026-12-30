@@ -71,7 +71,8 @@ Resultado y transacciones en [`caso-testnet.md`](caso-testnet.md). Los pasos seg
 ### 2.2 Ancla en especie firmada desde la wallet de administrador (P, issue 56)
 - **Listo cuando:** la operación `manageData` de validación y la de entrega se ven en el explorador.
 
-### 2.3 Mostrar la comisión del escrow (P)
+### 2.3 Mostrar la comisión del escrow (P): **hecho en local (30-dic)**
+- La auditoría muestra lo que recibió el grupo y la comisión leídos de Stellar; las demás pantallas, un aproximado. Falta verlo con sesión de grupo y de fundación.
 - **Problema:** el grupo recibe menos que el monto del hito. Revisar si transparencia, "Auditar en la red" y los textos para donantes lo dicen.
 - **Listo cuando:** se ve el monto liberado, la comisión y lo recibido.
 

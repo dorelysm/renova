@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { transparenciaCampana } from "@/lib/dominio/transparencia";
 import { ETIQUETA_ESPECIE, especiePublica } from "@/lib/dominio/especie";
 import { urlContrato, urlTx } from "@/lib/explorer";
+import { PORCENTAJE_COMISION, tieneEscrowReal } from "@/lib/comision";
 import Cargando from "@/components/Cargando";
 import AuditarRed from "@/components/AuditarRed";
 
@@ -56,6 +57,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       <AuditarRed campanaId={t.id} />
 
       <h2 className="mt-8 text-lg font-semibold">Hitos</h2>
+      {tieneEscrowReal(t.escrowId) && (
+        <p className="mt-2 text-sm text-slate-600">Al liberar un hito, el protocolo descuenta una comisión de aprox. {PORCENTAJE_COMISION}. El monto exacto se comprueba en «Auditar en la red».</p>
+      )}
       <ol className="mt-3 space-y-3">
         {t.hitos.map((h) => (
           <li key={h.orden} className="rounded-lg border border-slate-200 p-4">

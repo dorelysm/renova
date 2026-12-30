@@ -11,6 +11,7 @@ import { Badge } from "../comun";
 import Cargando from "@/components/Cargando";
 import SubirImagen from "@/components/SubirImagen";
 import AvanceHitos from "@/components/AvanceHitos";
+import { tieneEscrowReal } from "@/lib/comision";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -66,7 +67,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           hitos: hit.length ? hit.map((h) => ({ descripcion: h.descripcion, monto: String(Number(h.monto)) })) : [{ descripcion: "", monto: "" }],
         }}
       />
-      {avance.length > 0 && <AvanceHitos hitos={avance} rol="grupo" hrefEvidencias={`/grupo/campanas/${id}/evidencias`} />}
+      {avance.length > 0 && <AvanceHitos hitos={avance} rol="grupo" hrefEvidencias={`/grupo/campanas/${id}/evidencias`} conComision={tieneEscrowReal(c.escrow_id)} />}
       <section className="mt-10">
         <h2 className="text-lg font-semibold">Historial</h2>
         <ul className="mt-2 space-y-1 text-sm text-slate-600">

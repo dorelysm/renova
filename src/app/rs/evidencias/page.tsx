@@ -6,10 +6,20 @@ import { db } from "@/lib/db";
 import { urlLectura } from "@/lib/storage";
 import { cop } from "@/app/grupo/campanas/comun";
 import LiberarHito from "@/components/escrow/LiberarHito";
+import { estimarComision, tieneEscrowReal, usdcExacto } from "@/lib/comision";
 import AccionesEvidencia from "./AccionesEvidencia";
 import Cargando from "@/components/Cargando";
 
 type SP = Promise<{ vista?: string | string[] }>;
+
+/** Lo que se libera en USDC (tasa congelada) y lo que llegaría al grupo; nada si no hay tasa o el escrow es simulado. */
+function EstimadoLiberacion({ monto, tasa, escrowId }: { monto: string; tasa: string | null; escrowId: string }) {
+  const t = Number(tasa);
+  if (!tieneEscrowReal(escrowId) || !(t > 0)) return null;
+  const total = Math.round((Number(monto) / t) * 1e7) / 1e7;
+  const { comision, neto } = estimarComision(total);
+  return <p className="mt-3 text-sm text-slate-700">Se liberan aprox. {usdcExacto(total)}; el grupo recibirá aprox. {usdcExacto(neto)} (comisión aprox. {usdcExacto(comision)}).</p>;
+}
 const COMPLETADO = "EXISTS (SELECT 1 FROM auditoria a WHERE a.entidad = 'hito' AND a.entidad_id = h.id AND a.accion LIKE 'completar_hito:%')";
 
 async function Contenido({ searchParams }: { searchParams: SP }) {
@@ -30,7 +40,7 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
       )).rows
     : [];
   const porLiberar = (await db().query(
-    `SELECT h.id, h.orden, h.descripcion, h.monto, c.id AS campana_id, c.titulo, g.nombre_organizacion, ${COMPLETADO} AS completado
+    `SELECT h.id, h.orden, h.descripcion, h.monto, c.id AS campana_id, c.titulo, g.nombre_organizacion, c.tasa_cop_usdc, c.escrow_id, ${COMPLETADO} AS completado
        FROM hito h JOIN campana c ON c.id = h.campana_id JOIN grupo g ON g.id = c.grupo_id
       WHERE h.estado = 'aprobado' AND c.estado = 'en_ejecucion' AND c.escrow_id IS NOT NULL
       ORDER BY c.titulo, h.orden`,
@@ -93,6 +103,7 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
               <li key={h.id} className="rounded-xl border border-slate-200 p-5">
                 <p className="font-semibold">{h.titulo} · Hito {h.orden}: {h.descripcion}</p>
                 <p className="text-sm text-slate-500">{h.nombre_organizacion} · {cop(h.monto)} · <Link href={`/rs/campanas/${h.campana_id}`} className="text-emerald-700 underline">Ver la campaña</Link></p>
+                <EstimadoLiberacion monto={h.monto} tasa={h.tasa_cop_usdc} escrowId={h.escrow_id} />
                 {h.completado ? <LiberarHito hitoId={h.id} /> : <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Esperando que el grupo marque el hito como completado en el escrow.</p>}
               </li>
             ))}

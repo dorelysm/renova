@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ETAPAS_HITO, resumenAvance, textoParaGrupo, textoParaRs, type HitoAvance } from "@/lib/dominio/ejecucion";
 import { urlTx } from "@/lib/explorer";
+import { estimarComision } from "@/lib/comision";
 import { pesos } from "@/lib/formato";
 
 const ESTADO: Record<string, string> = { pendiente: "Pendiente", evidencia_enviada: "Evidencia enviada", aprobado: "Aprobado", liberado: "Liberado" };
@@ -27,7 +28,7 @@ export function EtapasHito({ etapa }: { etapa: number }) {
  * Avance de los hitos de una campaña en ejecución (#104, #106, #107). Con `hrefEvidencias` (vista del grupo) añade el
  * enlace para subir o ver evidencias; sin él (vista de RS) solo informa.
  */
-export default function AvanceHitos({ hitos, rol, hrefEvidencias }: { hitos: HitoAvance[]; rol: "grupo" | "rs"; hrefEvidencias?: string }) {
+export default function AvanceHitos({ hitos, rol, hrefEvidencias, conComision }: { hitos: HitoAvance[]; rol: "grupo" | "rs"; hrefEvidencias?: string; conComision?: boolean }) {
   const r = resumenAvance(hitos);
   const pct = r.montoTotal > 0 ? Math.round((r.montoLiberado / r.montoTotal) * 100) : 0;
   return (
@@ -45,7 +46,9 @@ export default function AvanceHitos({ hitos, rol, hrefEvidencias }: { hitos: Hit
           return (
             <li key={h.id} className="rounded-xl border border-slate-200 p-4">
               <div className="flex items-start justify-between gap-3">
-                <div><p className="font-semibold">Hito {h.orden}: {h.descripcion}</p><p className="text-sm text-slate-500">{pesos(h.monto)}</p></div>
+                <div><p className="font-semibold">Hito {h.orden}: {h.descripcion}</p><p className="text-sm text-slate-500">{pesos(h.monto)}</p>
+                  {conComision && <p className="text-xs text-slate-500">Comisión aprox. {pesos(estimarComision(h.monto).comision)} · neto aprox. {pesos(Math.round(h.monto) - Math.round(estimarComision(h.monto).comision))}</p>}
+                </div>
                 <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{ESTADO[h.estado] ?? h.estado}</span>
               </div>
               <EtapasHito etapa={h.etapa} />
