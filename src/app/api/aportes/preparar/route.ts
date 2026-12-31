@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     if (!d || d.estado !== "verificado") return Response.json({ error: "Tu cuenta aún no está verificada para donar." }, { status: 403 });
     const campanaId = esUUID(body?.campanaId) ? body.campanaId : null;
     if (!campanaId) return Response.json({ error: "Campaña no válida." }, { status: 400 });
-    if (body?.aceptaFondoRS !== true) return Response.json({ error: "Debes aceptar el destino de los fondos no liberados." }, { status: 400 });
+    if (body?.aceptaFondoRS !== true) return Response.json({ error: "Debes aceptar la condición sobre los fondos no liberados." }, { status: 400 });
     const c = (await db().query("SELECT escrow_id FROM campana WHERE id = $1", [campanaId])).rows[0];
     if (!c) return Response.json({ error: "Campaña no encontrada." }, { status: 404 });
     // Verificación orientativa; la definitiva (con bloqueo) ocurre al reservar el aporte en confirmar.

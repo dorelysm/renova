@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     const campanaId = esUUID(body?.campanaId) ? body.campanaId : null;
     if (!campanaId) return Response.json({ error: "Campaña no válida." }, { status: 400 });
     const c = (await db().query("SELECT escrow_id FROM campana WHERE id = $1", [campanaId])).rows[0];
-    if (body?.aceptaFondoRS !== true) return Response.json({ error: "Debes aceptar el destino de los fondos no liberados." }, { status: 400 });
+    if (body?.aceptaFondoRS !== true) return Response.json({ error: "Debes aceptar la condición sobre los fondos no liberados." }, { status: 400 });
     if (!c) return Response.json({ error: "Campaña no encontrada." }, { status: 404 });
     if (!c.escrow_id) return Response.json({ error: "La campaña aún no tiene escrow." }, { status: 409 });
     const anonimo = body?.anonimo === true;

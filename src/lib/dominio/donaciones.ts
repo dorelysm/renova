@@ -286,8 +286,8 @@ export async function reconciliarPendientes(
 }
 
 /**
- * Deja constancia (auditoría) de que el donador aceptó, antes de firmar, que los fondos no liberados
- * de una campaña cancelada o sin meta pasan al Fondo de RS. Idempotente por aporte. Devuelve true si insertó.
+ * Deja constancia (auditoría) de que el donador aceptó, antes de firmar, la condición sobre los fondos no liberados
+ * (el traslado al Fondo de RS no está implementado). Idempotente por aporte. Devuelve true si insertó.
  */
 export async function registrarAceptacionFondo(ex: Ejecutor, aporteId: string, usuarioId: string): Promise<boolean> {
   const r = await ex.query(

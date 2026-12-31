@@ -98,7 +98,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       <ol className="list-decimal pl-5 text-sm">{hit.map((h) => <li key={h.orden}>{h.descripcion}: {pesos(h.monto)}</li>)}</ol>
       {c.estado === "publicada" && (
         <p className="mt-8 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
-          Si esta campaña se cancela o no alcanza su meta, los fondos que no se hayan liberado no se devuelven: pasan al Fondo de Reciclando Sonrisas para financiar otras campañas.
+          Si esta campaña no llega a su meta antes del plazo o se detiene, los aportes que no se hayan liberado quedan retenidos en el escrow; Renova aún no puede devolverlos ni moverlos. La fundación planea destinarlos a su Fondo para otras campañas (en desarrollo).
         </p>
       )}
       <div className="mt-8 flex flex-wrap gap-3">

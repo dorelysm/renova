@@ -44,7 +44,7 @@ Los montos en pesos (COP) son una referencia calculada con la tasa congelada de 
 - **Certificados de donación en PDF** con el hash de la transacción.
 - **Donaciones en especie con custodia** y un ancla on-chain opcional que no contiene datos personales.
 - **Necesidades en especie por campaña:** el grupo declara qué espera recibir en especie (cantidad y valor unitario); cada donación en especie responde a una necesidad y, cuando RS la valida, se descuenta de lo que falta. La meta total suma dinero y especie; el escrow solo maneja el dinero.
-- **Fondo de RS:** lo que no se libera de una campaña cancelada o vencida pasa a un fondo para financiar otras campañas, y el donador lo sabe antes de aportar.
+- **Fondo de RS (en desarrollo):** hoy, antes de aportar, se advierte al donador que lo no liberado de una campaña que no llega a su meta o se detiene queda retenido en el escrow; él debe aceptarlo y la aceptación queda en la auditoría. Renova aún no puede cancelar campañas, devolver ni mover esos fondos; el traslado a un fondo para otras campañas es un plan de la fundación.
 - **Tasa COP/USDC congelada** al aprobar la campaña, para que las metas en pesos y los aportes en USDC no se muevan en medio del proceso.
 - **Perfiles públicos con imágenes**, para que los grupos tengan alcance y los donadores conozcan a quién apoyan.
 - **Demo reproducible:** datos de demo simulados y claramente marcados (`SIMULADO-`) para ver el sistema "andando" sin esperar a la testnet.

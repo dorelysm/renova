@@ -13,7 +13,7 @@ const ESPECIE: Record<string, string> = {
 const FIJAS: Record<string, string> = {
   aprobar_habilitacion: "Aprobó la habilitación de un grupo",
   emitir_certificado_donacion: "Emitió un certificado de donación",
-  acepta_fondo_rs: "El donador aceptó el destino de los fondos no liberados",
+  acepta_fondo_rs: "El donador aceptó la condición sobre los fondos no liberados",
   crear_curso: "Creó un curso",
   aprobar_hito_escrow: "Aprobó un hito en el escrow",
   completar_hito: "Marcó un hito como completado en el escrow",

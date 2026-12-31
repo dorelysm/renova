@@ -67,7 +67,7 @@ export default function Donar({ campanaId, restante, wallet }: { campanaId: stri
     const n = Number(monto);
     if (!Number.isFinite(n) || n <= 0) return setError("Ingresa un monto mayor que cero.");
     if (n > restante) return setError(`El monto no puede superar lo que falta (${restante} USDC).`);
-    if (!acepta) return setError("Debes aceptar el destino de los fondos no liberados.");
+    if (!acepta) return setError("Debes aceptar la condición sobre los fondos no liberados.");
     setCargando(true);
     setError(null);
     try {
@@ -139,7 +139,7 @@ export default function Donar({ campanaId, restante, wallet }: { campanaId: stri
       <p className="text-xs text-slate-500">Tu nombre no se mostrará en vistas públicas; la plataforma y el equipo de Renova sí conocen tu aporte.</p>
       <div role="note" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">
         <p>
-          <strong>Antes de aportar:</strong> si esta campaña se cancela o no alcanza su meta antes del plazo, los fondos que no se hayan liberado NO se devuelven. Pasan al Fondo de Reciclando Sonrisas para financiar otras campañas. Los fondos ya liberados a hitos aprobados no cambian. Te informaremos dónde fueron, con el hash de la transacción.
+          <strong>Antes de aportar:</strong> si esta campaña no llega a su meta antes del plazo o se detiene, lo que no se haya liberado queda retenido en el escrow; Renova aún no puede devolverlo ni moverlo. La fundación planea destinarlo a su Fondo para otras campañas (en desarrollo). Lo ya liberado a hitos aprobados no cambia.
         </p>
         <label className="mt-3 flex items-center gap-2 font-medium">
           <input type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} required />
