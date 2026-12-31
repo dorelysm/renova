@@ -87,7 +87,7 @@ Resultado y transacciones en [`caso-testnet.md`](caso-testnet.md). Los pasos seg
 | # | Mejora | Evidencia | Listo cuando | Tam. |
 |---|---|---|---|---|
 | 3.1 | Limitar tamaño y frecuencia de subidas (**hecho en local, 30-dic; falta probar la subida desde el formulario**) | `api/imagenes/route.ts:11`, `api/evidencias/subir/route.ts:12` | Un archivo grande se rechaza sin leerlo entero | M |
-| 3.2 | IP real en el límite de intentos | `src/lib/auth/seguridad.ts:43` (usa la primera de `X-Forwarded-For`) | No se evade cambiando la cabecera | P |
+| 3.2 | IP real en el límite de intentos (**hecho en local, 31-dic; falta comprobar en Railway que sobrescribe `X-Real-IP`**) | `src/lib/auth/seguridad.ts:43` (usa la primera de `X-Forwarded-For`) | No se evade cambiando la cabecera | P |
 | 3.3 | Dependencias: `npm audit` reporta vulnerabilidades (15 altas según la auditoría) (**hecho en local, 30-dic; Docker reconstruido y comprobado el 31-dic**) | `package.json` | Altas resueltas o justificadas; **sin** `audit fix --force` | M |
 | 3.4 | Verificar TLS de la base fuera de local | `src/lib/db.ts:9`, `scripts/lib/connect.mjs:6` | Se valida el certificado | P |
 | 3.5 | Cabeceras de seguridad y errores genéricos (**hecho en local, 30-dic; falta probar con sesión en el navegador**) | `next.config.ts`; rutas de habilitación y ancla | Cabeceras presentes; no se devuelve `e.message` | P |

@@ -1,4 +1,5 @@
 // Defensas de la autenticación (issue #33). Sin alias '@/' para poder probarlas con node.
+import { isIP } from "node:net";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Ejecutor = { query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, any>[] }> };
@@ -37,11 +38,17 @@ export async function revocarSesiones(ex: Ejecutor, usuarioId: string): Promise<
   await ex.query("UPDATE usuario SET token_version = token_version + 1 WHERE id = $1", [usuarioId]);
 }
 
-/** IP del cliente según el proxy (Railway añade x-forwarded-for). "desconocida" si no hay. */
-export function ipDe(headers: { get(nombre: string): string | null }): string {
-  const xff = headers.get("x-forwarded-for");
-  const ip = xff?.split(",")[0]?.trim() || headers.get("x-real-ip")?.trim();
-  return ip && ip.length <= 64 ? ip : "desconocida";
+/**
+ * IP del cliente: solo X-Real-IP y solo en Railway, que es la cabecera que documenta. Las demás (p. ej. x-forwarded-for)
+ * las puede escribir el cliente, y sin proxy todas. Otro proxy necesitaría su propio caso. "desconocida" si no hay.
+ */
+export function ipDe(
+  headers: { get(nombre: string): string | null },
+  detrasDeRailway: boolean = !!process.env.RAILWAY_PROJECT_ID,
+): string {
+  if (!detrasDeRailway) return "desconocida";
+  const ip = headers.get("x-real-ip")?.trim();
+  return ip && isIP(ip) ? ip : "desconocida";
 }
 
 /**

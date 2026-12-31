@@ -116,6 +116,8 @@ Pendiente: probar a mano el ancla on-chain con la wallet real de RS (#56), la fi
 
 Railway (proyecto `renova`): servicio web desde `main`, PostgreSQL y Railway Bucket. Demo en https://web-production-cd55dd7d.up.railway.app (salud: `/api/health`). Variables de entorno en `.env.example`.
 
+El límite de intentos por IP identifica al visitante con `X-Real-IP` solo en Railway; en cualquier otro entorno todos los visitantes comparten un contador por ruta. Después de desplegar, comprueba que Railway sobrescribe un `X-Real-IP` enviado por el cliente.
+
 ### Wallets y roles
 
 - `SEED_ADMIN_WALLET`: wallet del administrador (también actúa como RS si coincide con `SEED_RS_WALLET`). Al cambiarla, el seed crea el nuevo admin; el anterior sigue existiendo en la base.
