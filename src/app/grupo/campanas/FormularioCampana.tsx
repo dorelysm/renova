@@ -40,7 +40,12 @@ export default function FormularioCampana({ inicial, soloLectura, reenvio }: { i
         }),
       });
       const j = await r.json();
-      if (!r.ok) { setError(j.error ?? "No se pudo guardar."); return; }
+      if (!r.ok) {
+        // Si el borrador ya se guardó, el siguiente intento lo actualiza en vez de crear otro.
+        if (j.id) setF((p) => ({ ...p, id: j.id }));
+        setError((j.error ?? "No se pudo guardar.") + (j.id ? " El borrador quedó guardado." : ""));
+        return;
+      }
       setGuardado(true);
       router.push("/grupo/campanas");
       router.refresh();

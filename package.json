@@ -14,6 +14,7 @@
     "test:stellar": "node scripts/test-stellar.mjs",
     "test:cursos": "node scripts/test-cursos.mjs",
     "test:campanas": "node scripts/test-campanas.mjs",
+    "test:guardar": "node scripts/test-guardar.mjs",
     "test:habilitacion": "node scripts/test-habilitacion.mjs",
     "test:habilitacion:stellar": "node scripts/test-habilitacion-stellar.mjs",
     "test:donadores": "node scripts/test-donadores.mjs",
