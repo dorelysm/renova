@@ -185,8 +185,10 @@ export async function actualizarCampana(db: Ejecutor, campanaId: string, input: 
   const errs = validarBasico(i);
   if (errs.length) throw new ErrorDominio(errs.join(" "));
   await conTx(db, async () => {
-    await db.query("UPDATE campana SET titulo=$2, descripcion=$3, meta=$4, presupuesto=$5, linea_tematica=$6, ods=$7 WHERE id=$1",
-      [campanaId, i.titulo, i.descripcion, i.meta, i.presupuesto, i.lineaTematica, i.ods && i.ods.length ? i.ods : null]);
+    // El estado se vuelve a exigir aquí: la campaña pudo enviarse después de la consulta anterior.
+    const u = await db.query("UPDATE campana SET titulo=$2, descripcion=$3, meta=$4, presupuesto=$5, linea_tematica=$6, ods=$7 WHERE id=$1 AND estado = ANY($8::text[]) RETURNING id",
+      [campanaId, i.titulo, i.descripcion, i.meta, i.presupuesto, i.lineaTematica, i.ods && i.ods.length ? i.ods : null, ESTADOS_EDITABLES]);
+    if (!u.rows[0]) throw new ErrorDominio("La campaña cambió de estado; recarga e intenta de nuevo.");
     await reemplazarHijos(db, campanaId, i);
   });
 }
@@ -220,13 +222,14 @@ export async function cambiarEstado(
   if ((nuevo === "rechazada" || nuevo === "descartada") && !com)
     throw new ErrorDominio(nuevo === "rechazada" ? "Las observaciones son obligatorias al devolver la campaña." : "El motivo es obligatorio al descartar la campaña.");
   if (com.length > 2000) throw new ErrorDominio("El comentario no puede superar 2000 caracteres.");
-  if ((actual === "borrador" && nuevo === "subida") || (actual === "rechazada" && nuevo === "corregida")) {
-    const errs = validarParaSubir(await cargarEntrada(db, campanaId), await presupuestoMinimo(db));
-    if (errs.length) throw new ErrorDominio(errs.join(" "));
-  }
   await conTx(db, async () => {
     const u = await db.query("UPDATE campana SET estado=$2 WHERE id=$1 AND estado=$3 RETURNING id", [campanaId, nuevo, actual]);
     if (!u.rows[0]) throw new ErrorDominio("La campaña cambió de estado; recarga e intenta de nuevo.");
+    // Se valida con la fila ya bloqueada; un error revierte el cambio de estado.
+    if ((actual === "borrador" && nuevo === "subida") || (actual === "subida" && nuevo === "en_revision") || (actual === "rechazada" && nuevo === "corregida")) {
+      const errs = validarParaSubir(await cargarEntrada(db, campanaId), await presupuestoMinimo(db));
+      if (errs.length) throw new ErrorDominio(errs.join(" "));
+    }
     await db.query("INSERT INTO historial_estado (campana_id, estado_anterior, estado_nuevo, comentario, usuario_id) VALUES ($1,$2,$3,$4,$5)", [campanaId, actual, nuevo, com || null, usuarioId]);
     await db.query("INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id) VALUES ($1, $2, 'campana', $3)", [usuarioId, `campana:${nuevo}`, campanaId]);
   });
