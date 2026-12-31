@@ -94,7 +94,7 @@ Resultado y transacciones en [`caso-testnet.md`](caso-testnet.md). Los pasos seg
 | 3.6 | Privacidad: el donador ve el detalle del lugar (**hecho en local, 31-dic: solo el que él escribió; falta verlo con sesión de donador**) | `src/app/donador/especie/page.tsx:17`; RF-56 lo reserva a grupo y RS | Se ajusta el código o el requisito | P |
 | 3.7 | Portada publicada reemplazable sin revisión (**hecho en local, 31-dic: solo cambia en borrador, subida o rechazada; falta verlo con sesión**) | `src/lib/dominio/imagenes.ts:52` | Restringido por estado o revisable | P |
 | 3.8 | Un solo comando para todas las pruebas, y CI cuando se quiera subir a GitHub (**`npm test` hecho en local, 31-dic; CI pendiente hasta subir a GitHub**) | 31 scripts `test:*`; no hay `.github` | `npm test` pasa en local | P |
-| 3.9 | Docker: `.env*` en subcarpetas, apagado limpio, imágenes fijadas, reemplazo de MinIO archivado | `.dockerignore`, `docker-compose.yml` | Hecho o aceptado por ser solo local | P |
+| 3.9 | Docker: `.env*` en subcarpetas, apagado limpio, imágenes fijadas, reemplazo de MinIO archivado (**hecho en local, 31-dic; MinIO se acepta: solo local, escucha en 127.0.0.1 y está fijado por digest; revisar si se expone o guarda evidencias reales**) | `.dockerignore`, `docker-compose.yml` | Hecho o aceptado por ser solo local | P |
 
 ## Fase 4. Pendientes funcionales
 
