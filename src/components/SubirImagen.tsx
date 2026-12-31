@@ -24,7 +24,7 @@ async function reducir(file: File): Promise<Blob> {
   throw new Error("La imagen sigue siendo muy pesada. Prueba con otra más pequeña.");
 }
 
-export default function SubirImagen({ destino, actualId, etiqueta, ayuda }: { destino: string; actualId?: string | null; etiqueta: string; ayuda?: string }) {
+export default function SubirImagen({ destino, actualId, actualSrc, etiqueta, ayuda }: { destino: string; actualId?: string | null; actualSrc?: string | null; etiqueta: string; ayuda?: string }) {
   const router = useRouter();
   const [archivo, setArchivo] = useState<File | null>(null);
   const [consentimiento, setConsentimiento] = useState(false);
@@ -60,7 +60,7 @@ export default function SubirImagen({ destino, actualId, etiqueta, ayuda }: { de
       {ayuda && <p className="mt-1 text-sm text-slate-600">{ayuda}</p>}
       {actualId && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/imagenes/${actualId}`} alt={etiqueta} className="mt-3 h-40 w-full max-w-sm rounded-lg border border-slate-200 object-cover" />
+        <img src={actualSrc ?? `/api/imagenes/${actualId}`} alt={etiqueta} className="mt-3 h-40 w-full max-w-sm rounded-lg border border-slate-200 object-cover" />
       )}
       <input
         type="file" accept="image/jpeg,image/png,image/webp" aria-label={etiqueta}

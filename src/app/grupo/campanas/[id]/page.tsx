@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { ESTADOS_EDITABLES, type Estado } from "@/lib/dominio/campanas";
 import { avanceDeCampana } from "@/lib/dominio/ejecucion";
+import { imagenIncrustada } from "@/lib/dominio/imagenes";
 import FormularioCampana from "../FormularioCampana";
 import { Badge } from "../comun";
 import Cargando from "@/components/Cargando";
@@ -24,6 +25,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
     "SELECT c.* FROM campana c JOIN grupo g ON g.id = c.grupo_id WHERE c.id = $1 AND g.usuario_id = $2", [id, u.id],
   )).rows[0];
   if (!c) notFound();
+  const portada = await imagenIncrustada(db(), c.portada_id); // la ruta pública no sirve portadas sin publicar
   const ent = (await db().query("SELECT descripcion FROM entregable WHERE campana_id=$1 ORDER BY id", [id])).rows;
   const hit = (await db().query("SELECT descripcion, monto FROM hito WHERE campana_id=$1 ORDER BY orden", [id])).rows;
   const nec = (await db().query("SELECT descripcion, cantidad, valor_unitario FROM necesidad_especie WHERE campana_id=$1 ORDER BY orden", [id])).rows;
@@ -54,7 +56,19 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         </section>
       )}
       <div className="mt-6">
-        <SubirImagen destino={id} actualId={c.portada_id} etiqueta="Portada de la campaña" ayuda="La imagen que verán los donadores en la lista y en la página de la campaña. Se muestra cuando la campaña se publique." />
+        {editable ? (
+          <SubirImagen destino={id} actualId={c.portada_id} actualSrc={portada} etiqueta="Portada de la campaña" ayuda="La imagen que verán los donadores en la lista y en la página de la campaña. Se muestra cuando la campaña se publique." />
+        ) : (
+          <>
+            {portada ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={portada} alt="Portada de la campaña" className="aspect-[16/9] w-full rounded-xl object-cover" />
+            ) : (
+              <p className="text-sm text-slate-600">Esta campaña no tiene portada.</p>
+            )}
+            <p className="mt-2 text-sm text-slate-600">La portada no se puede cambiar después de enviar la campaña a revisión.</p>
+          </>
+        )}
       </div>
       <FormularioCampana
         soloLectura={!editable}

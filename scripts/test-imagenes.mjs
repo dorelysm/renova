@@ -1,7 +1,8 @@
 // Imágenes de campañas y perfil del grupo (issue #73): validación, consentimiento, propiedad y visibilidad pública.
+import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { migrate, seed } from "./lib/db.mjs";
-import { validarImagen, guardarFotoGrupo, guardarPortada, guardarTextosPerfil, imagenPublica } from "../src/lib/dominio/imagenes.ts";
+import { validarImagen, guardarFotoGrupo, guardarPortada, guardarTextosPerfil, imagenPublica, imagenIncrustada } from "../src/lib/dominio/imagenes.ts";
 import { perfilOrganizacion } from "../src/lib/dominio/perfil.ts";
 
 const db = new PGlite();
@@ -59,12 +60,102 @@ await check("guarda la foto del grupo y reemplaza la anterior", async () => {
   eq((await db.query("SELECT count(*)::int AS n FROM imagen WHERE id = $1", [foto1])).rows[0].n, 0, "anterior borrada");
   foto1 = foto2;
 });
+const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), "utf8");
+// Estados reales según la restricción CHECK de la base de datos: un estado nuevo queda cubierto solo.
+const ESTADOS = [...leer("../db/migrations/002_campana_v03.sql").match(/campana_estado_check\s+CHECK \(estado IN \(([^)]*)\)/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+const EDITABLES = ["borrador", "subida", "rechazada"];
+const PUBLICOS = ["publicada", "en_ejecucion", "completada"];
+const RECHAZO = /no se puede cambiar/;
+const contar = async () => (await db.query("SELECT count(*)::int AS n FROM imagen")).rows[0].n;
+const portadaDe = async (cid) => (await db.query("SELECT portada_id FROM campana WHERE id = $1", [cid])).rows[0].portada_id;
+const filaDe = async (id) => (await db.query("SELECT sha256 FROM imagen WHERE id = $1", [id])).rows[0];
+const ponerEstado = (cid, estado) => db.query("UPDATE campana SET estado = $1 WHERE id = $2", [estado, cid]);
+const subir = (cid, b, c = client) => guardarPortada(c, g.usuario_id, cid, b, validarImagen(b), true);
+
 await check("solo el dueño puede poner la portada de una campaña", async () => {
-  const cid = await nuevaCampana("publicada");
+  const cid = await nuevaCampana("borrador");
   const b = jpg();
+  const antes = await contar();
   await falla(() => guardarPortada(client, otro, cid, b, validarImagen(b), true), /no encontrada/, "ajena");
-  const id = await guardarPortada(client, g.usuario_id, cid, b, validarImagen(b), true);
-  eq((await db.query("SELECT portada_id FROM campana WHERE id = $1", [cid])).rows[0].portada_id, id, "portada");
+  eq(await contar(), antes, "sin filas tras campaña ajena");
+  const id = await subir(cid, b);
+  eq(await portadaDe(cid), id, "portada");
+});
+await check("la lista de estados de portada editable coincide con la del texto", async () => {
+  const lista = (ruta, nombre) => [...leer(ruta).match(new RegExp(`${nombre}: Estado\\[\\] = \\[([^\\]]*)\\]`))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]).sort().join();
+  const portada = lista("../src/lib/dominio/imagenes.ts", "ESTADOS_PORTADA_EDITABLE");
+  eq(portada, lista("../src/lib/dominio/campanas.ts", "ESTADOS_EDITABLES"), "listas");
+  eq(portada, [...EDITABLES].sort().join(), "regla acordada");
+  eq(EDITABLES.concat(PUBLICOS).every((e) => ESTADOS.includes(e)), true, "estados en la base de datos");
+});
+for (const estado of ESTADOS) {
+  const editable = EDITABLES.includes(estado);
+  await check(`portada en ${estado}: ${editable ? "se reemplaza" : "se rechaza sin huérfanos y conserva la anterior"}`, async () => {
+    const cid = await nuevaCampana("borrador");
+    const a = await subir(cid, jpg(110));
+    const shaA = (await filaDe(a)).sha256;
+    await ponerEstado(cid, estado);
+    const antes = await contar();
+    if (editable) {
+      const nueva = await subir(cid, jpg(120));
+      eq(await portadaDe(cid), nueva, "portada nueva");
+      eq(await filaDe(a), undefined, "anterior borrada");
+    } else {
+      await falla(() => subir(cid, jpg(120)), RECHAZO, estado);
+      eq(await portadaDe(cid), a, "portada anterior");
+      eq((await filaDe(a))?.sha256, shaA, "fila anterior intacta");
+    }
+    eq(await contar(), antes, "total de imágenes");
+
+    const sin = await nuevaCampana(estado);
+    const antesSin = await contar();
+    if (editable) {
+      const id = await subir(sin, jpg(130));
+      eq(await portadaDe(sin), id, "primera portada");
+      eq(await contar(), antesSin + 1, "una fila más");
+    } else {
+      await falla(() => subir(sin, jpg(130)), RECHAZO, `${estado} sin portada`);
+      eq(await portadaDe(sin), null, "sigue sin portada");
+      eq(await contar(), antesSin, "sin huérfanos");
+    }
+  });
+  await check(`imagenPublica con la campaña en ${estado}`, async () => {
+    const cid = await nuevaCampana("borrador");
+    const id = await subir(cid, jpg(140));
+    await ponerEstado(cid, estado);
+    eq((await imagenPublica(client, id))?.mime ?? null, PUBLICOS.includes(estado) ? "image/jpeg" : null, "visibilidad");
+  });
+}
+await check("si la campaña se envía a revisión durante la subida, la portada no cambia (sin carrera)", async () => {
+  const cid = await nuevaCampana("subida");
+  const a = await subir(cid, jpg(160));
+  const antes = await contar();
+  let cambiado = false;
+  const carrera = {
+    async query(sql, params) {
+      if (/^\s*UPDATE campana SET portada_id/.test(sql)) { cambiado = true; await ponerEstado(cid, "en_revision"); }
+      return client.query(sql, params);
+    },
+  };
+  await falla(() => subir(cid, jpg(170), carrera), RECHAZO, "carrera");
+  eq(cambiado, true, "se simuló el cambio de estado");
+  eq(await portadaDe(cid), a, "portada anterior");
+  eq(await contar(), antes, "sin huérfanos");
+});
+await check("imagenIncrustada devuelve null sin id, con id inválido o inexistente", async () => {
+  for (const id of [null, undefined, "", "no-es-uuid", "00000000-0000-0000-0000-000000000000"]) {
+    eq(await imagenIncrustada(client, id), null, `id ${id}`);
+  }
+});
+await check("imagenIncrustada incrusta los mismos bytes, también de una portada no pública", async () => {
+  for (const [datos, mime] of [[jpg(180), "image/jpeg"], [png, "image/png"]]) {
+    const id = await subir(await nuevaCampana("borrador"), datos);
+    eq(await imagenPublica(client, id), null, "no pública");
+    const url = await imagenIncrustada(client, id);
+    const prefijo = `data:${mime};base64,`;
+    eq(url.startsWith(prefijo), true, "prefijo");
+    eq(url.slice(prefijo.length), Buffer.from(datos).toString("base64"), "contenido");
+  }
 });
 await check("la imagen se sirve públicamente solo si es foto de grupo activo o portada de campaña visible", async () => {
   const pub = await imagenPublica(client, foto1);
