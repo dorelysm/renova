@@ -1,15 +1,18 @@
 import { NextResponse, connection } from "next/server";
+import { solicitudPostValida } from "@/lib/auth/seguridad";
 import { requireRole } from "@/lib/auth/session";
 import { conConexion } from "@/lib/dominio/campanas-db";
+import { recibirSubida } from "@/lib/recibir-subida";
 import { ErrorDominio, MAX_BYTES, nuevaClave, registrarEvidencia, validarArchivo, verificarHitoSubible } from "@/lib/dominio/evidencias";
 import { subirObjeto } from "@/lib/storage";
 
 // Grupo: sube una evidencia (multipart) para un hito propio.
 export async function POST(req: Request) {
   await connection();
+  if (!solicitudPostValida(req.headers, { json: false })) return NextResponse.json({ error: "Solicitud no válida." }, { status: 400 });
   const u = await requireRole("grupo");
-  let f: FormData;
-  try { f = await req.formData(); } catch { return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 }); }
+  const f = await recibirSubida(req, u.id, MAX_BYTES, "El archivo supera el máximo de 5 MB.");
+  if (f instanceof Response) return f;
   const hitoId = f.get("hitoId");
   const descripcion = f.get("descripcion");
   const archivo = f.get("archivo");

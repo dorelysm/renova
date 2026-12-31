@@ -2,7 +2,8 @@ import { NextResponse, connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { ErrorEspecie, datosParaAncla, type PasoAncla } from "@/lib/dominio/especie";
-import { buildAncla, etiquetaAncla } from "@/lib/stellar/ancla";
+import { ErrorAncla, buildAncla, etiquetaAncla } from "@/lib/stellar/ancla";
+import { mensajeSeguro } from "@/lib/errores";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,6 +22,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return NextResponse.json({ xdr: await buildAncla(u.wallet, nombre, d.hash), etiqueta: nombre });
   } catch (e) {
     if (e instanceof ErrorEspecie) return NextResponse.json({ error: e.message }, { status: 400 });
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Error al preparar el ancla." }, { status: 502 });
+    return NextResponse.json({ error: mensajeSeguro("especie/ancla/preparar", e, "Error al preparar el ancla.", ErrorAncla) }, { status: 502 });
   }
 }

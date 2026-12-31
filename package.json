@@ -43,7 +43,9 @@
     "test:necesidades": "node scripts/test-necesidades.mjs",
     "test:xdr": "node scripts/test-xdr-escrow.mjs",
     "test:transferencia": "node scripts/test-transferencia.mjs",
-    "test:firmante": "node scripts/test-firmante.mjs"
+    "test:firmante": "node scripts/test-firmante.mjs",
+    "test:subidas": "node scripts/test-subidas.mjs",
+    "test:cabeceras": "node scripts/test-cabeceras.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",

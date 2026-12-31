@@ -1,7 +1,9 @@
 import { NextResponse, connection } from "next/server";
 import { randomUUID } from "node:crypto";
+import { solicitudPostValida } from "@/lib/auth/seguridad";
 import { requireRole } from "@/lib/auth/session";
 import { conConexion } from "@/lib/dominio/campanas-db";
+import { recibirSubida } from "@/lib/recibir-subida";
 import { ErrorDominio, MAX_BYTES, validarArchivo } from "@/lib/dominio/evidencias";
 import { ErrorEspecie, confirmarRecepcion } from "@/lib/dominio/especie";
 import { subirObjeto } from "@/lib/storage";
@@ -11,11 +13,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Grupo receptor: confirma la recepción subiendo evidencia (foto o acta) con su hash SHA-256 (RF-54).
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   await connection();
+  if (!solicitudPostValida(req.headers, { json: false })) return NextResponse.json({ error: "Solicitud no válida." }, { status: 400 });
   const u = await requireRole("grupo");
   const { id } = await ctx.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 });
-  let f: FormData;
-  try { f = await req.formData(); } catch { return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 }); }
+  const f = await recibirSubida(req, u.id, MAX_BYTES, "El archivo supera el máximo de 5 MB.");
+  if (f instanceof Response) return f;
   const archivo = f.get("archivo");
   const zona = f.get("zona");
   if (!(archivo instanceof File)) return NextResponse.json({ error: "Adjunta la evidencia de la recepción." }, { status: 400 });

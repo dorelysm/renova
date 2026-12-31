@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { validarXdrFirmado } from "@/lib/dominio/habilitacion-stellar";
-import { enviarTransaccion, getIssuer } from "@/lib/stellar/sello";
+import { ErrorSello, enviarTransaccion, getIssuer } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 export async function POST(req: Request) {
   await connection();
@@ -14,6 +15,6 @@ export async function POST(req: Request) {
     const r = await enviarTransaccion(body.xdr);
     return Response.json({ ok: true, hash: r.hash });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Error al enviar la transacción." }, { status: 400 });
+    return Response.json({ error: mensajeSeguro("habilitacion/configurar/confirmar", e, "Error al enviar la transacción.", ErrorSello) }, { status: 400 });
   }
 }

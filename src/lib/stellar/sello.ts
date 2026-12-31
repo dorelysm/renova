@@ -17,6 +17,9 @@ import {
   type FeeBumpTransaction,
 } from "@stellar/stellar-sdk";
 
+/** Error con un mensaje escrito para mostrarse al usuario. */
+export class ErrorSello extends Error {}
+
 // ---------- Configuración ----------
 export const HORIZON_URL = "https://horizon-testnet.stellar.org";
 export const NETWORK_PASSPHRASE = Networks.TESTNET;
@@ -51,7 +54,7 @@ function assetRenova(issuer: string): Asset {
 }
 
 function exigirWallet(w: string, nombre: string) {
-  if (!esWalletValida(w)) throw new Error(`La wallet ${nombre} no es una dirección Stellar válida.`);
+  if (!esWalletValida(w)) throw new ErrorSello(`La wallet ${nombre} no es una dirección Stellar válida.`);
 }
 
 async function cuenta(wallet: string): Promise<Account> {
@@ -70,9 +73,9 @@ async function cargarOError(wallet: string, quien: string): Promise<Account> {
     return await cuenta(wallet);
   } catch (e) {
     if (statusDe(e) === 404) {
-      throw new Error(`La cuenta ${quien} no existe en testnet. Debe fondearse primero.`);
+      throw new ErrorSello(`La cuenta ${quien} no existe en testnet. Debe fondearse primero.`);
     }
-    throw new Error("No se pudo consultar la red Stellar. Intenta de nuevo.");
+    throw new ErrorSello("No se pudo consultar la red Stellar. Intenta de nuevo.");
   }
 }
 
@@ -89,7 +92,7 @@ export async function banderasEmisor(issuer: string) {
     };
   } catch (e) {
     if (statusDe(e) === 404) return null;
-    throw new Error("No se pudo consultar la red Stellar. Intenta de nuevo.");
+    throw new ErrorSello("No se pudo consultar la red Stellar. Intenta de nuevo.");
   }
 }
 
@@ -101,7 +104,7 @@ export async function banderasEmisor(issuer: string) {
 export async function buildConfigurarEmisor(issuer: string = getIssuer()): Promise<string | null> {
   exigirWallet(issuer, "del emisor");
   const f = await banderasEmisor(issuer);
-  if (!f) throw new Error("La cuenta del emisor no existe en testnet. Debe fondearse primero.");
+  if (!f) throw new ErrorSello("La cuenta del emisor no existe en testnet. Debe fondearse primero.");
   if (f.authRequired && f.authRevocable && f.clawbackEnabled) return null;
   const src = await cargarOError(issuer, "del emisor");
   return aXdr(src, [
@@ -130,7 +133,7 @@ export async function buildEmitirSello(issuer: string, groupWallet: string): Pro
   const linea = cg.balances.find(
     (b) => "asset_code" in b && b.asset_code === ASSET_CODE && b.asset_issuer === issuer,
   );
-  if (!linea) throw new Error("El grupo aún no creó la trustline de RENOVA. Debe hacerlo antes de recibir el sello.");
+  if (!linea) throw new ErrorSello("El grupo aún no creó la trustline de RENOVA. Debe hacerlo antes de recibir el sello.");
   return aXdr(src, [
     Operation.setTrustLineFlags({ trustor: groupWallet, asset, flags: { authorized: true } }),
     Operation.payment({ destination: groupWallet, asset, amount: "1" }),
@@ -182,7 +185,7 @@ export async function enviarTransaccion(
   try {
     tx = TransactionBuilder.fromXDR(signedXdr, NETWORK_PASSPHRASE);
   } catch {
-    throw new Error("El XDR firmado no es válido.");
+    throw new ErrorSello("El XDR firmado no es válido.");
   }
   try {
     const r = await servidor.submitTransaction(tx);
@@ -195,7 +198,7 @@ export async function enviarTransaccion(
     } catch {
       // 404 (no está en la red) o Horizon no responde: se informa el error original.
     }
-    throw new Error(mensajeError(e));
+    throw new ErrorSello(mensajeError(e));
   }
 }
 
@@ -253,6 +256,6 @@ export async function verificarSello(wallet: string, issuer?: string): Promise<R
     return { ...base, balance: l.balance, autorizado, vigente: Number(l.balance) > 0 && autorizado };
   } catch (e) {
     if (statusDe(e) === 404) return { ...base, vigente: false };
-    throw new Error("No se pudo consultar la red Stellar. Intenta de nuevo.");
+    throw new ErrorSello("No se pudo consultar la red Stellar. Intenta de nuevo.");
   }
 }

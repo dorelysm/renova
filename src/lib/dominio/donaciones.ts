@@ -15,6 +15,8 @@ export const MIN_RESERVA = 15;
 
 /** Error de regla de negocio de aportes (mensaje apto para el usuario). */
 export class ErrorAporte extends Error {}
+/** La campaña no permite calcular su meta; el mensaje se puede mostrar al usuario. */
+export class ErrorMeta extends Error {}
 const r7 = (n: number) => Math.round(n * 1e7) / 1e7;
 
 /** COP -> USDC con tasa congelada (mismo cálculo y redondeo que copToUsdc del cliente Trustless Work). */
@@ -49,9 +51,9 @@ export async function montoComprometido(ex: Ejecutor, campanaId: string, ahora: 
 /** Meta de fondeo en USDC: suma de los hitos convertidos con la tasa congelada (coincide con el escrow). */
 export async function metaUsdc(ex: Ejecutor, campanaId: string): Promise<number> {
   const c = await ex.query("SELECT presupuesto, tasa_cop_usdc AS tasa FROM campana WHERE id = $1", [campanaId]);
-  if (!c.rows[0]) throw new Error("Campaña no encontrada.");
+  if (!c.rows[0]) throw new ErrorMeta("Campaña no encontrada.");
   const tasa = Number(c.rows[0].tasa);
-  if (!Number.isFinite(tasa) || tasa <= 0) throw new Error("La campaña no tiene una tasa COP/USDC congelada.");
+  if (!Number.isFinite(tasa) || tasa <= 0) throw new ErrorMeta("La campaña no tiene una tasa COP/USDC congelada.");
   const h = await ex.query("SELECT monto FROM hito WHERE campana_id = $1", [campanaId]);
   if (!h.rows.length) return aUsdc(Number(c.rows[0].presupuesto), tasa);
   return r7(h.rows.reduce((s, x) => s + aUsdc(Number(x.monto), tasa), 0));
@@ -93,7 +95,8 @@ export async function puedeAportar(
   try {
     meta = await metaUsdc(ex, campanaId);
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "No se pudo calcular la meta." };
+    if (!(e instanceof ErrorMeta)) console.error("[meta]", e);
+    return { ok: false, error: e instanceof ErrorMeta ? e.message : "No se pudo calcular la meta." };
   }
   const fondeado = await montoComprometido(ex, campanaId, ahora, excluirHash);
   const resto = restante(meta, fondeado);

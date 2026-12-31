@@ -3,10 +3,11 @@ import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { listarGruposHabilitacion } from "@/lib/dominio/habilitacion";
 import { tieneTrustline } from "@/lib/dominio/habilitacion-stellar";
-import { getIssuer, verificarSello } from "@/lib/stellar/sello";
+import { ErrorSello, getIssuer, verificarSello } from "@/lib/stellar/sello";
 import AprobarGrupo from "@/components/habilitacion/AprobarGrupo";
 import RevocarSello from "@/components/habilitacion/RevocarSello";
 import ReemitirSello from "@/components/habilitacion/ReemitirSello";
+import { mensajeSeguro } from "@/lib/errores";
 
 const corto = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 
@@ -22,7 +23,7 @@ async function Contenido() {
   try {
     issuer = getIssuer();
   } catch (e) {
-    error = e instanceof Error ? e.message : "Falta configurar el emisor.";
+    error = mensajeSeguro("rs/habilitacion", e, "Falta configurar el emisor.", ErrorSello);
   }
   const filas = await Promise.all(
     grupos.map(async (g) => {

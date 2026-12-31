@@ -2,7 +2,8 @@ import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { grupoPorId, selloDeGrupo } from "@/lib/dominio/habilitacion";
-import { buildRevocarSello, getIssuer } from "@/lib/stellar/sello";
+import { ErrorSello, buildRevocarSello, getIssuer } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 function motivoValido(m: unknown): m is string {
   return typeof m === "string" && m.trim().length >= 5 && m.trim().length <= 300;
@@ -29,6 +30,6 @@ export async function POST(req: Request) {
     }
     return Response.json({ xdr: await buildRevocarSello(issuer, g.wallet) });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Error al preparar la revocación." }, { status: 502 });
+    return Response.json({ error: mensajeSeguro("habilitacion/revocacion/preparar", e, "Error al preparar la revocación.", ErrorSello) }, { status: 502 });
   }
 }

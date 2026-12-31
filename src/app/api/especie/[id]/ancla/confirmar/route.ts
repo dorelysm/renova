@@ -3,8 +3,9 @@ import { requireRole } from "@/lib/auth/session";
 import { conConexion } from "@/lib/dominio/campanas-db";
 import { db } from "@/lib/db";
 import { ErrorEspecie, datosParaAncla, registrarAncla, type PasoAncla } from "@/lib/dominio/especie";
-import { etiquetaReciente, validarXdrAncla } from "@/lib/stellar/ancla";
-import { enviarTransaccion } from "@/lib/stellar/sello";
+import { ErrorAncla, etiquetaReciente, validarXdrAncla } from "@/lib/stellar/ancla";
+import { ErrorSello, enviarTransaccion } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,7 +28,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     await conConexion((c) => registrarAncla(c, id, paso, { etiqueta: firmado.nombre, hash: firmado.hashHex, txHash: r.hash }, actor));
     return NextResponse.json({ ok: true, hash: r.hash });
   } catch (e) {
-    if (e instanceof ErrorEspecie) return NextResponse.json({ error: e.message }, { status: 400 });
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Error al anclar." }, { status: 400 });
+    return NextResponse.json({ error: mensajeSeguro("especie/ancla/confirmar", e, "Error al anclar.", ErrorEspecie, ErrorAncla, ErrorSello) }, { status: 400 });
   }
 }

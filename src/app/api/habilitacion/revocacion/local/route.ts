@@ -1,8 +1,9 @@
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { grupoPorId, registrarRevocacion, selloDeGrupo } from "@/lib/dominio/habilitacion";
-import { getIssuer } from "@/lib/stellar/sello";
+import { ErrorHabilitacion, grupoPorId, registrarRevocacion, selloDeGrupo } from "@/lib/dominio/habilitacion";
+import { ErrorSello, getIssuer } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 // RS o admin: revoca el sello solo en Renova (sin transacción en la red). Solo para sellos que emitió otra wallet,
 // porque el emisor actual no puede firmar su clawback. El sello antiguo queda en la red; el grupo deja de poder crear campañas.
@@ -32,6 +33,6 @@ export async function POST(req: Request) {
     }
     return Response.json({ ok: true });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Error al revocar el sello." }, { status: 400 });
+    return Response.json({ error: mensajeSeguro("habilitacion/revocacion/local", e, "Error al revocar el sello.", ErrorSello, ErrorHabilitacion) }, { status: 400 });
   }
 }

@@ -6,9 +6,10 @@ import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { grupoDeUsuario, selloDeGrupo } from "@/lib/dominio/habilitacion";
 import { tieneTrustline } from "@/lib/dominio/habilitacion-stellar";
-import { ASSET_CODE, explorerUrl, getIssuer, verificarSello } from "@/lib/stellar/sello";
+import { ErrorSello, ASSET_CODE, explorerUrl, getIssuer, verificarSello } from "@/lib/stellar/sello";
 import ActivarSello from "@/components/habilitacion/ActivarSello";
 import ImprimirBoton from "@/components/habilitacion/ImprimirBoton";
+import { mensajeSeguro } from "@/lib/errores";
 
 const ETIQUETA: Record<string, string> = {
   en_formacion: "En formación",
@@ -41,7 +42,7 @@ async function Contenido() {
       if (estado === "habilitado") vigente = (await verificarSello(u.wallet, sello?.emisor ?? issuer)).vigente;
     }
   } catch (e) {
-    error = e instanceof Error ? e.message : "No se pudo consultar la red Stellar.";
+    error = mensajeSeguro("grupo/sello", e, "No se pudo consultar la red Stellar.", ErrorSello);
   }
 
   if (vigente) {

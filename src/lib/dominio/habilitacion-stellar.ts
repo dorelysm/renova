@@ -7,26 +7,26 @@ import {
   AuthRevocableFlag,
   AuthClawbackEnabledFlag,
 } from "@stellar/stellar-sdk";
-import { ASSET_CODE, NETWORK_PASSPHRASE, getServer } from "@/lib/stellar/sello";
+import { ASSET_CODE, ErrorSello, NETWORK_PASSPHRASE, getServer } from "@/lib/stellar/sello";
 
 export type TipoTx = "trustline" | "configurar" | "emision" | "revocacion";
 
-/** Verifica fuente y operaciones exactas del XDR firmado antes de enviarlo. Lanza Error si no cumple. */
+/** Verifica fuente y operaciones exactas del XDR firmado antes de enviarlo. Lanza ErrorSello si no cumple. */
 export function validarXdrFirmado(
   xdr: unknown,
   tipo: TipoTx,
   o: { fuente: string; issuer: string; grupoWallet?: string },
 ): void {
-  if (typeof xdr !== "string" || xdr.length < 20 || xdr.length > 20000) throw new Error("XDR inválido.");
+  if (typeof xdr !== "string" || xdr.length < 20 || xdr.length > 20000) throw new ErrorSello("XDR inválido.");
   let tx;
   try {
     tx = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASE);
   } catch {
-    throw new Error("XDR inválido.");
+    throw new ErrorSello("XDR inválido.");
   }
-  if ("innerTransaction" in tx) throw new Error("No se aceptan transacciones envolventes.");
-  if (tx.source !== o.fuente) throw new Error("La transacción no pertenece a tu wallet.");
-  if (tx.signatures.length === 0) throw new Error("La transacción no está firmada.");
+  if ("innerTransaction" in tx) throw new ErrorSello("No se aceptan transacciones envolventes.");
+  if (tx.source !== o.fuente) throw new ErrorSello("La transacción no pertenece a tu wallet.");
+  if (tx.signatures.length === 0) throw new ErrorSello("La transacción no está firmada.");
   const kp = Keypair.fromPublicKey(o.fuente);
   const hash = tx.hash();
   const firmaValida = tx.signatures.some((s) => {
@@ -36,11 +36,11 @@ export function validarXdrFirmado(
       return false;
     }
   });
-  if (!firmaValida) throw new Error("La firma de la transacción no corresponde a tu wallet.");
+  if (!firmaValida) throw new ErrorSello("La firma de la transacción no corresponde a tu wallet.");
   const ops = tx.operations;
-  if (ops.some((op) => op.source !== undefined && op.source !== o.fuente)) throw new Error("Operaciones no permitidas.");
+  if (ops.some((op) => op.source !== undefined && op.source !== o.fuente)) throw new ErrorSello("Operaciones no permitidas.");
   const mismo = (a: Asset) => a.getCode() === ASSET_CODE && a.getIssuer() === o.issuer;
-  const falla = () => new Error("Las operaciones de la transacción no son las esperadas.");
+  const falla = () => new ErrorSello("Las operaciones de la transacción no son las esperadas.");
 
   if (tipo === "trustline") {
     if (ops.length !== 1 || ops[0].type !== "changeTrust") throw falla();
