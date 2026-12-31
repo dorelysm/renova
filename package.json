@@ -71,5 +71,10 @@
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@stellar/stellar-sdk": {
+      "axios": "1.22.0"
+    }
   }
 }

@@ -18,7 +18,8 @@ docker compose up -d --build
 
 ## Fase 1. Lo que hoy puede dar una impresión falsa o fallar en vivo
 
-### 1.1 Decir la verdad sobre el Fondo de RS (P)
+### 1.1 Decir la verdad sobre el Fondo de RS (P): **hecho en local (30-dic)**
+- La pantalla de donar, la campaña y el README dicen que el aporte queda retenido en el escrow y que el destino al Fondo está en desarrollo. Cancelar y mover fondos sigue en 4.1.
 - **Problema:** el donador acepta que lo no liberado pasa al Fondo de RS, pero no hay forma de cancelar una campaña ni de mover fondos. `README.md` lo presenta como hecho; el SRS lo marca "propuesto".
 - **Archivos:** `README.md`, pantalla de donación, `src/lib/dominio/donaciones.ts:277`.
 - **Listo cuando:** ningún texto promete algo que el sistema no hace.
@@ -40,7 +41,8 @@ docker compose up -d --build
 | Faltan pruebas de las rutas de confirmar y reconciliar; acotar la espera a Horizon | rutas de aportes, `horizon.ts` | M |
 | Validar igual de estricto el despliegue y los pasos de hito. Formas vistas en testnet: `change_milestone_status(contrato, [{evidence, index, status}], firmante)` y `release_milestone_funds(contrato, firmante, dirección, índice)` en Horizon (el contrato no es argumento); `approve_milestone(índice, aprobador)` (visto en el caso del 30-dic). Actualizar el comentario inicial del archivo | `src/lib/stellar/xdr-escrow.ts` | M |
 
-### 1.3 Aprobar solo la evidencia que RS vio (P-M)
+### 1.3 Aprobar solo la evidencia que RS vio (P-M): **hecho en local (30-dic)**
+- La aprobación y el rechazo envían los archivos vistos; si cambiaron, se rechaza. No se puede aprobar un archivo que no abre y hay un tope de 50 pendientes por hito. Falta probarlo en el navegador.
 - **Problema:** el grupo puede subir archivos mientras RS revisa, y "Aprobar" aprueba todos los pendientes del hito.
 - **Archivos:** `src/lib/dominio/evidencias.ts` (`revisarHito`).
 - **Listo cuando:** la aprobación envía los ids revisados y, si hay archivos que RS no vio, se rechaza y RS recarga la pantalla.
@@ -84,11 +86,11 @@ Resultado y transacciones en [`caso-testnet.md`](caso-testnet.md). Los pasos seg
 
 | # | Mejora | Evidencia | Listo cuando | Tam. |
 |---|---|---|---|---|
-| 3.1 | Limitar tamaño y frecuencia de subidas | `api/imagenes/route.ts:11`, `api/evidencias/subir/route.ts:12` | Un archivo grande se rechaza sin leerlo entero | M |
+| 3.1 | Limitar tamaño y frecuencia de subidas (**hecho en local, 30-dic; falta probar la subida desde el formulario**) | `api/imagenes/route.ts:11`, `api/evidencias/subir/route.ts:12` | Un archivo grande se rechaza sin leerlo entero | M |
 | 3.2 | IP real en el límite de intentos | `src/lib/auth/seguridad.ts:43` (usa la primera de `X-Forwarded-For`) | No se evade cambiando la cabecera | P |
-| 3.3 | Dependencias: `npm audit` reporta vulnerabilidades (15 altas según la auditoría) | `package.json` | Altas resueltas o justificadas; **sin** `audit fix --force` | M |
+| 3.3 | Dependencias: `npm audit` reporta vulnerabilidades (15 altas según la auditoría) (**hecho en local, 30-dic; Docker reconstruido y comprobado el 31-dic**) | `package.json` | Altas resueltas o justificadas; **sin** `audit fix --force` | M |
 | 3.4 | Verificar TLS de la base fuera de local | `src/lib/db.ts:9`, `scripts/lib/connect.mjs:6` | Se valida el certificado | P |
-| 3.5 | Cabeceras de seguridad y errores genéricos | `next.config.ts`; rutas de habilitación y ancla | Cabeceras presentes; no se devuelve `e.message` | P |
+| 3.5 | Cabeceras de seguridad y errores genéricos (**hecho en local, 30-dic; falta probar con sesión en el navegador**) | `next.config.ts`; rutas de habilitación y ancla | Cabeceras presentes; no se devuelve `e.message` | P |
 | 3.6 | Privacidad: el donador ve el detalle del lugar | `src/app/donador/especie/page.tsx:17`; RF-56 lo reserva a grupo y RS | Se ajusta el código o el requisito | P |
 | 3.7 | Portada publicada reemplazable sin revisión | `src/lib/dominio/imagenes.ts:52` | Restringido por estado o revisable | P |
 | 3.8 | Un solo comando para todas las pruebas, y CI cuando se quiera subir a GitHub | 31 scripts `test:*`; no hay `.github` | `npm test` pasa en local | P |
@@ -139,3 +141,12 @@ Observado hoy en la app local, sin sesión:
 1.1 → 1.3 → 2.1 → 2.2 → 2.3 → 2.4 → fase 3 → 5 → 4.1 → 4.2
 
 La demo publicada respondía 404 el 29-dic. Queda fuera por la regla de trabajo local; conviene decidirlo antes de compartir el enlace.
+
+## Dependencias (paso 3.3, 30-dic)
+
+`npm audit`: de 37 avisos (15 altos) a 34 (13 altos).
+
+- **Corregido:** `axios` 1.22.0 (override bajo `@stellar/stellar-sdk`; quitarlo cuando el SDK traiga 1.22 o superior) y `minimatch` 11.0.31. La app usa `feaxios`, no `axios`, así que el override es preventivo.
+- **Justificado:** las 13 altas restantes vienen de `es-toolkit` y `zod` 3, que entran por los módulos de WalletConnect y HOT Wallet del kit. La app no los importa. **Deja de valer si se añade alguno de los dos.**
+- **Moderadas y bajas pendientes:** entre ellas `semver` (entra por `@stellar/freighter-api`).
+- No usar `npm audit fix --force`: propone volver a versiones anteriores del kit, el SDK y Pollar.
