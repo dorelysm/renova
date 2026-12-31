@@ -91,7 +91,7 @@ Resultado y transacciones en [`caso-testnet.md`](caso-testnet.md). Los pasos seg
 | 3.3 | Dependencias: `npm audit` reporta vulnerabilidades (15 altas según la auditoría) (**hecho en local, 30-dic; Docker reconstruido y comprobado el 31-dic**) | `package.json` | Altas resueltas o justificadas; **sin** `audit fix --force` | M |
 | 3.4 | Verificar TLS de la base fuera de local (**hecho en local, 31-dic; antes de desplegar, confirmar el host de `DATABASE_URL` o cargar `DATABASE_CA_CERT`**) | `src/lib/db.ts:9`, `scripts/lib/connect.mjs:6` | Se valida el certificado | P |
 | 3.5 | Cabeceras de seguridad y errores genéricos (**hecho en local, 30-dic; falta probar con sesión en el navegador**) | `next.config.ts`; rutas de habilitación y ancla | Cabeceras presentes; no se devuelve `e.message` | P |
-| 3.6 | Privacidad: el donador ve el detalle del lugar | `src/app/donador/especie/page.tsx:17`; RF-56 lo reserva a grupo y RS | Se ajusta el código o el requisito | P |
+| 3.6 | Privacidad: el donador ve el detalle del lugar (**hecho en local, 31-dic: solo el que él escribió; falta verlo con sesión de donador**) | `src/app/donador/especie/page.tsx:17`; RF-56 lo reserva a grupo y RS | Se ajusta el código o el requisito | P |
 | 3.7 | Portada publicada reemplazable sin revisión | `src/lib/dominio/imagenes.ts:52` | Restringido por estado o revisable | P |
 | 3.8 | Un solo comando para todas las pruebas, y CI cuando se quiera subir a GitHub | 31 scripts `test:*`; no hay `.github` | `npm test` pasa en local | P |
 | 3.9 | Docker: `.env*` en subcarpetas, apagado limpio, imágenes fijadas, reemplazo de MinIO archivado | `.dockerignore`, `docker-compose.yml` | Hecho o aceptado por ser solo local | P |

@@ -304,6 +304,21 @@ await check("constancia: solo Entregada o En uso, solo el donador dueño (o RS),
   eq((await datosConstancia(client, id)).estado, "en_uso", "en uso también");
 });
 
+await check("custodia: con detalleDe cada uno ve solo el detalle que escribió; conDetalle ve todo", async () => {
+  const w = await registrarDonacionEspecie(client, D1.u, { ...base, descripcion: "Detalle por autor: atriles" });
+  await avanzarDonacion(client, w, "validada", RS, { detalle: "Sede RS" });
+  await avanzarDonacion(client, w, "en_transito", A, { zona: "Soledad", detalle: "Casa del donador" });
+  await confirmarRecepcion(client, w, grupo.usuario_id, { sha256: HASH, key: "k/w.jpg", cumplePrivacidad: true });
+  await avanzarDonacion(client, w, "entregada", RS, { detalle: "Entrega anotada por RS" });
+  await avanzarDonacion(client, w, "en_uso", G, { detalle: "Salón del grupo" });
+  const detalles = async (opciones) => (await movimientos(client, w, opciones)).map((m) => m.detalle).filter((d) => d !== null).join("|");
+  eq(await detalles({ detalleDe: D1.u }), "Casa del donador", "donador: solo lo suyo");
+  eq(await detalles({ detalleDe: D3.u }), "", "otro usuario: nada");
+  eq(await detalles({ detalleDe: "" }), "", "detalleDe vacío");
+  eq(await detalles({}), "", "sin opciones");
+  eq(await detalles({ conDetalle: true }), "Sede RS|Casa del donador|Entrega anotada por RS|Salón del grupo", "conDetalle: todo");
+});
+
 const fallos = resultados.filter(([ok]) => !ok);
 for (const [ok, n] of resultados) console.log(`${ok ? "OK  " : "FAIL"} ${n}`);
 console.log(`\n${resultados.length - fallos.length}/${resultados.length} pruebas pasan`);
