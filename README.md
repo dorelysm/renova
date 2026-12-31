@@ -116,6 +116,8 @@ Pendiente: probar a mano el ancla on-chain con la wallet real de RS (#56), la fi
 
 Railway (proyecto `renova`): servicio web desde `main`, PostgreSQL y Railway Bucket. Demo en https://web-production-cd55dd7d.up.railway.app (salud: `/api/health`). Variables de entorno en `.env.example`.
 
+**TLS con la base de datos.** Con un host privado (`*.railway.internal`, local o un nombre sin punto, como `db` en Docker) no hay que hacer nada. Con un host público la conexión es TLS y se verifica el certificado. El Postgres de Railway usa su propia CA, así que su URL pública necesita `DATABASE_CA_CERT` con el contenido de `/var/lib/postgresql/data/certs/root.crt`; antes de usarlo, comprueba que su huella SHA-256 coincide con la que aparece en el log de arranque de la base.
+
 El límite de intentos por IP identifica al visitante con `X-Real-IP` solo en Railway; en cualquier otro entorno todos los visitantes comparten un contador por ruta. Después de desplegar, comprueba que Railway sobrescribe un `X-Real-IP` enviado por el cliente.
 
 ### Wallets y roles
