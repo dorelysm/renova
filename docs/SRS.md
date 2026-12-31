@@ -5,10 +5,10 @@
 | Proyecto | Renova, programa de fortalecimiento y financiamiento de grupos beneficiarios |
 | Cliente / fundación | Reciclando Sonrisas (RS), Atlántico, Colombia |
 | Reto | Reto Renova · Bloque Solidario (QuillaBlocks), testnet de Stellar |
-| Versión | 0.5 (borrador para hackathon) |
-| Fecha | 2026-12-19 |
+| Versión | 0.6 (borrador para hackathon) |
+| Fecha | 2026-12-31 |
 | Fuente adicional | Presentación institucional de Reciclando Sonrisas |
-| Estado | Borrador v0.5: diseño de donaciones en especie con custodia y ancla on-chain (propuesto), sobre las decisiones del issue #27 (BAKEKI), las correcciones de revisión y el destino de fondos no liberados (Fondo de RS). Los puntos marcados como **(propuesto)** siguen siendo propuestas del equipo, no requisitos de la fundación. |
+| Estado | Borrador v0.6 (meta definida como personas o unidades). Desde v0.5: diseño de donaciones en especie con custodia y ancla on-chain (propuesto), sobre las decisiones del issue #27 (BAKEKI), las correcciones de revisión y el destino de fondos no liberados (Fondo de RS). Los puntos marcados como **(propuesto)** siguen siendo propuestas del equipo, no requisitos de la fundación. |
 
 ---
 
@@ -41,7 +41,8 @@ Todo el sistema opera sobre **Stellar testnet**. No se contempla mainnet.
 | Curso (de fortalecimiento) | Módulo del checklist: marketing digital, formulación de proyectos o contabilidad. La lista es configurable. |
 | Sello Renova | Habilitación del grupo, representada como activo Stellar RENOVA (ver RF-10). |
 | Campaña | Proyecto del grupo con meta, presupuesto, entregables e hitos, sujeto a aprobación de RS. |
-| Meta | Monto total que el grupo busca recaudar para la campaña. Se expresa en COP y su equivalencia operativa en USDC se calcula con la tasa COP/USD congelada al aprobar la campaña. |
+| Meta | Número de personas o unidades que la campaña busca beneficiar. No es un monto de dinero. |
+| Monto a recaudar | Dinero que la campaña busca recaudar: la suma de sus hitos (igual al presupuesto, RF-20). Se expresa en COP y su equivalencia operativa en USDC se calcula con la tasa COP/USD congelada al aprobar la campaña. En este documento, «alcanzar la meta» (de financiación) se refiere a este monto. |
 | Presupuesto mínimo | Monto mínimo que una campaña debe declarar: $200.000 COP para el MVP, configurable por el administrador. |
 | Entregable | Resultado tangible que el grupo se compromete a producir con los fondos. |
 | Hito | Tramo de pago de la campaña, con monto y entregable asociado. Corresponde a un release del escrow. |
@@ -478,7 +479,7 @@ Leyenda: **A** = administra y configura; **G** = gestiona, aprueba o verifica; *
 
 ## 9. Preguntas abiertas
 
-1. **Meta y presupuesto:** ¿son el mismo monto o la meta puede ser mayor que el presupuesto (por ejemplo, con margen para imprevistos)?
+1. **Meta y presupuesto:** ¿son el mismo monto o la meta puede ser mayor que el presupuesto (por ejemplo, con margen para imprevistos)? **Resuelta en v0.6:** la meta son personas o unidades beneficiadas; el monto a recaudar sale del presupuesto y sus hitos.
 2. **Hito o evidencia rechazada definitivamente:** ¿qué procedimiento aplica si RS no acepta la evidencia de un hito después de las correcciones? ¿Se abre una disputa, se reemplaza el hito o se reembolsan fondos? **Resuelta en v0.4:** el grupo puede volver a enviar evidencia para el hito. Si RS la rechaza definitivamente, RS puede cancelar la campaña (estado "Cancelada", con motivo registrado). Los hitos no se reemplazan y no se abre disputa por este motivo, porque el escrow multi-release fija sus hitos al crearse (RF-49, UC-06).
 3. **Trustline y AUTH_REQUIRED:** con AUTH_REQUIRED, el grupo debe crear la trustline y RS debe autorizarla antes de recibir el sello. ¿Es aceptable este paso manual en la demo? Validar en la documentación de Stellar.
 4. **CLAWBACK:** en Stellar, la revocación suele requerir que la cuenta emisora también tenga AUTH_REVOCABLE. Validar si esa bandera es necesaria además de CLAWBACK.
@@ -514,5 +515,6 @@ Leyenda: **A** = administra y configura; **G** = gestiona, aprueba o verifica; *
 | 0.3.1 | RF-26 y definiciones alineadas con el código: la tasa COP/USD (ingresada por el administrador) se congela al aprobar la campaña, al crear el escrow, no al publicar; el plazo de financiación sigue fijándolo RS al publicar. |
 | 0.4 | Evidencia rechazada definitivamente: RS puede cancelar la campaña, sin reemplazo de hitos ni disputa (pregunta 2 resuelta). Fondos no liberados: no se devuelven a donadores; pasan al Fondo de RS, con aviso previo y notificación (pregunta 18 resuelta; nueva pregunta 19). Nuevos RF-49 y RF-50, término Fondo de RS, UC-06, matriz y estado Cancelada actualizados. |
 | 0.5 | Donaciones en especie con custodia: nueva sección 3.10 (RF-51 a RF-58), UC-07, definiciones, modelo de datos, matriz y fuera de alcance; RF-27 y RNF-01 actualizados; pregunta 9 con propuesta y nuevas preguntas 20 y 21 (a confirmar). Todo marcado como propuesto. |
+| 0.6 | La meta se define como personas o unidades beneficiadas; nuevo término «Monto a recaudar» (pregunta 1 resuelta). |
 
 *Fin del documento.*

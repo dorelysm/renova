@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { montoFondeado, type Ejecutor } from "@/lib/dominio/campanas";
-import { aUsdc, pesos } from "@/lib/formato";
+import { copConUsdc, pesos } from "@/lib/formato";
 import { necesidadesDeCampana, resumenMeta } from "@/lib/dominio/necesidades";
 import Cargando from "@/components/Cargando";
 import Portada from "@/components/Portada";
@@ -34,7 +34,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   const pct = meta.porcentaje;
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <Link href="/campanas" className="text-sm text-emerald-700 underline">← Todas las campañas</Link>
+      <Link href="/campanas" className="hidden text-sm text-emerald-700 underline sm:inline">← Todas las campañas</Link>
       {c.portada_id && <Portada id={c.portada_id} nombre={c.titulo} className="mt-3 aspect-[16/9] w-full rounded-xl" />}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h1 className="text-3xl font-bold">{c.titulo}</h1>
@@ -56,19 +56,19 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       <p className="mt-4 whitespace-pre-wrap">{c.descripcion}</p>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-slate-600">Meta (personas o unidades)</dt><dd>{Number(c.meta).toLocaleString("es-CO")}</dd>
-        <dt className="text-slate-600">Presupuesto</dt><dd>{pesos(c.presupuesto)}{aUsdc(c.presupuesto, c.tasa_cop_usdc) && <span className="text-slate-600"> ≈ {aUsdc(c.presupuesto, c.tasa_cop_usdc)}</span>}</dd>
+        <dt className="text-slate-600">Presupuesto</dt><dd>{copConUsdc(c.presupuesto, c.tasa_cop_usdc)}</dd>
         {c.plazo_financiacion && <><dt className="text-slate-600">Plazo de financiación</dt><dd>{new Date(c.plazo_financiacion).toLocaleDateString("es-CO")}</dd></>}
       </dl>
       <div id="avance" className="mt-4 scroll-mt-4 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} />
       </div>
       {nec.length === 0 ? (
-        <p className="mt-1 text-sm text-slate-600">{pesos(fondeado)} de {pesos(c.presupuesto)} ({pct}%)</p>
+        <p className="mt-1 text-sm text-slate-600">{copConUsdc(fondeado, c.tasa_cop_usdc)} de {copConUsdc(c.presupuesto, c.tasa_cop_usdc)} ({pct}%)</p>
       ) : (
         <>
           <p className="mt-1 text-sm text-slate-600">{pesos(meta.cubierto)} de {pesos(meta.metaTotal)} ({pct}%) entre dinero y especie. Faltan {pesos(meta.falta)}.</p>
           <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
-            <li>En dinero: {pesos(meta.dineroFondeado)} de {pesos(meta.dineroMeta)}. Faltan {pesos(meta.dineroFalta)}.</li>
+            <li>En dinero: {copConUsdc(meta.dineroFondeado, c.tasa_cop_usdc)} de {copConUsdc(meta.dineroMeta, c.tasa_cop_usdc)}. Faltan {copConUsdc(meta.dineroFalta, c.tasa_cop_usdc)}.</li>
             <li>En especie: {pesos(meta.especieCubierta)} de {pesos(meta.especieMeta)}. Faltan {pesos(meta.especieFalta)}.</li>
           </ul>
         </>
@@ -95,7 +95,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         </>
       )}
       <h2 id="hitos" className="mt-6 scroll-mt-4 text-lg font-semibold">Hitos</h2>
-      <ol className="list-decimal pl-5 text-sm">{hit.map((h) => <li key={h.orden}>{h.descripcion}: {pesos(h.monto)}</li>)}</ol>
+      <ol className="list-decimal pl-5 text-sm">{hit.map((h) => <li key={h.orden}>{h.descripcion}: {copConUsdc(h.monto, c.tasa_cop_usdc)}</li>)}</ol>
       {c.estado === "publicada" && (
         <p className="mt-8 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
           Si esta campaña no llega a su meta antes del plazo o se detiene, los aportes que no se hayan liberado quedan retenidos en el escrow; Renova aún no puede devolverlos ni moverlos. La fundación planea destinarlos a su Fondo para otras campañas (en desarrollo).

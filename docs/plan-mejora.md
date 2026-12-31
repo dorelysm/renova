@@ -127,12 +127,12 @@ Observado hoy en la app local, sin sesión:
 
 | # | Observación | Mejora | Tam. |
 |---|---|---|---|
-| 5.1 | "Meta (personas o unidades)" muestra 600.000, igual que el presupuesto (datos simulados). El formulario define meta como personas o unidades; el SRS, como dinero | Alinear la definición y corregir la seed (`scripts/lib/demo-simulado.mjs`) | P |
-| 5.2 | El detalle de campaña tiene dos enlaces de volver seguidos en móvil | Dejar uno | P |
-| 5.3 | Transparencia dice que cada movimiento enlaza a su transacción, pero los simulados no | Marcarlos visiblemente como simulados | P |
-| 5.4 | Se mezclan COP (listado) y USDC (transparencia) | Mostrar ambos con la tasa congelada | P-M |
-| 5.5 | Ingresar pide wallet sin guiar a quien no tiene | Guía paso a paso: instalar, testnet, fondear | M |
-| 5.6 | Un texto de RS dice que la tasa se congela "al publicar"; es al aprobar | Corregir (`src/app/rs/campanas/AccionesRevision.tsx:35`) | P |
+| 5.1 (**hecho en local, 31-dic**) | "Meta (personas o unidades)" muestra 600.000, igual que el presupuesto (datos simulados). El formulario define meta como personas o unidades; el SRS, como dinero | Alinear la definición y corregir la seed (`scripts/lib/demo-simulado.mjs`) | P |
+| 5.2 (**hecho en local, 31-dic**) | El detalle de campaña tiene dos enlaces de volver seguidos en móvil | Dejar uno | P |
+| 5.3 (**hecho en local, 31-dic**) | Transparencia dice que cada movimiento enlaza a su transacción, pero los simulados no | Marcarlos visiblemente como simulados | P |
+| 5.4 (**hecho en local, 31-dic**) | Se mezclan COP (listado) y USDC (transparencia) | Mostrar ambos con la tasa congelada | P-M |
+| 5.5 (**hecho en local, 31-dic**) | Ingresar pide wallet sin guiar a quien no tiene | Guía paso a paso: instalar, testnet, fondear | M |
+| 5.6 (**hecho en local, 31-dic**) | Un texto de RS dice que la tasa se congela "al publicar"; es al aprobar | Corregir (`src/app/rs/campanas/AccionesRevision.tsx:35`) | P |
 
 **Falta revisar:** pantallas con sesión (donador, grupo, RS), teclado y contraste. Probar con 3 a 5 personas de la fundación.
 

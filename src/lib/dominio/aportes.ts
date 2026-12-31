@@ -10,7 +10,7 @@ export type ProyectoApoyado = {
   id: string;
   titulo: string;
   linea: string | null;
-  /** Meta en `moneda` (USDC si la campaña tiene tasa congelada; si no, COP). */
+  /** Monto a recaudar en `moneda` (USDC si la campaña tiene tasa congelada; si no, COP). */
   meta: number;
   moneda: Moneda;
   /** COP por 1 USDC congelada en la campaña; null si no tiene. */
@@ -52,10 +52,21 @@ export function atribuirHito(montoHitoUsdc: number, aporteDonador: number, total
 
 const tasaDe = (v: unknown): number | null => (v == null ? null : Number(v));
 
+/** Misma regla que metaUsdc (donaciones.ts): suma de los hitos, o el presupuesto si no hay; en COP si no hay tasa. */
+function montoARecaudar(presupuesto: number, hitos: number[], tasa: number | null): number {
+  const conv = (cop: number) => {
+    const u = aUsdc(cop, tasa);
+    return u == null ? cop : Math.round(u * 1e7) / 1e7;
+  };
+  const partes = hitos.length ? hitos : [presupuesto];
+  return Math.round(partes.reduce((s, m) => s + conv(m), 0) * 1e7) / 1e7;
+}
+
 /** Un proyecto por fila, con la suma de los aportes confirmados de este donador. */
 export async function proyectosDelDonador(ex: Ejecutor, usuarioId: string): Promise<ProyectoApoyado[]> {
   const r = await ex.query(
-    `SELECT c.id, c.titulo, c.linea_tematica AS linea, c.meta, c.tasa_cop_usdc AS tasa, SUM(a.monto_usdc) AS aportado
+    `SELECT c.id, c.titulo, c.linea_tematica AS linea, c.presupuesto, c.tasa_cop_usdc AS tasa, SUM(a.monto_usdc) AS aportado,
+            (SELECT array_agg(h.monto) FROM hito h WHERE h.campana_id = c.id) AS hitos
        FROM aporte a
        JOIN donador d ON d.id = a.donador_id
        JOIN campana c ON c.id = a.campana_id
@@ -65,15 +76,15 @@ export async function proyectosDelDonador(ex: Ejecutor, usuarioId: string): Prom
     [usuarioId],
   );
   return r.rows.map((f) => {
-    const meta = Number(f.meta);
-    const usdc = aUsdc(meta, tasaDe(f.tasa));
+    const tasa = tasaDe(f.tasa);
+    const conTasa = aUsdc(1, tasa) != null;
     return {
       id: f.id as string,
       titulo: f.titulo as string,
       linea: f.linea as string | null,
-      meta: usdc ?? meta,
-      moneda: usdc != null ? "USDC" : "COP",
-      tasa: usdc != null ? tasaDe(f.tasa) : null,
+      meta: montoARecaudar(Number(f.presupuesto), ((f.hitos as unknown[] | null) ?? []).map(Number), tasa),
+      moneda: conTasa ? "USDC" : "COP",
+      tasa: conTasa ? tasa : null,
       aportado: Number(f.aportado),
     };
   });
@@ -91,7 +102,7 @@ export async function detalleDelDonador(ex: Ejecutor, usuarioId: string, campana
   if (!aportes.length) return null;
 
   const c = (await ex.query(
-    "SELECT titulo, descripcion, meta, tasa_cop_usdc AS tasa FROM campana WHERE id = $1", [campanaId],
+    "SELECT titulo, descripcion, presupuesto, tasa_cop_usdc AS tasa FROM campana WHERE id = $1", [campanaId],
   )).rows[0];
   if (!c) return null;
   const tasa = tasaDe(c.tasa);
@@ -124,7 +135,7 @@ export async function detalleDelDonador(ex: Ejecutor, usuarioId: string, campana
   return {
     titulo: c.titulo as string,
     descripcion: c.descripcion as string | null,
-    meta: conv(Number(c.meta)),
+    meta: montoARecaudar(Number(c.presupuesto), hitos.map((h) => Number(h.monto)), tasa),
     moneda,
     tasa: moneda === "USDC" ? tasa : null,
     aportes: aportes.map((a) => ({ monto: Number(a.monto_usdc), tx_hash: a.tx_hash as string, fecha: a.fecha as Date, anonimo: a.anonimo as boolean })),

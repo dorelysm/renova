@@ -8,6 +8,8 @@ import { textoCop } from "@/lib/cop";
 import { detalleDelDonador } from "@/lib/dominio/aportes";
 import Portada from "../../Portada";
 import Cargando from "@/components/Cargando";
+import EnlaceExplorer from "@/components/EnlaceExplorer";
+import { urlTx } from "@/lib/explorer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESTADO_HITO: Record<string, string> = {
@@ -41,9 +43,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           <h1 className="text-2xl font-bold">{d.titulo}</h1>
           {d.descripcion && <p className="mt-2 text-slate-600">{d.descripcion}</p>}
           <p className="mt-3 text-sm text-slate-600">
-            Aportaste <span className="font-medium text-emerald-700">{monto(aportado, "USDC")}</span>{cop(aportado, d.tasa)} · meta {monto(d.meta, d.moneda)}
+            Aportaste <span className="font-medium text-emerald-700">{monto(aportado, "USDC")}</span>{cop(aportado, d.tasa)} · Monto a recaudar: {monto(d.meta, d.moneda)}
           </p>
-          {d.moneda === "COP" && <p className="mt-1 text-xs text-slate-500">Tasa COP/USDC pendiente: los montos de la meta se muestran en COP.</p>}
+          {d.moneda === "COP" && <p className="mt-1 text-xs text-slate-500">Tasa COP/USDC pendiente: el monto a recaudar y los hitos se muestran en COP.</p>}
         </div>
       </div>
 
@@ -73,9 +75,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           {d.aportes.map((a) => (
             <li key={a.tx_hash}>
               {new Date(a.fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota" })} · {monto(a.monto, "USDC")}{cop(a.monto, d.tasa)}{a.anonimo ? " · anónimo" : ""} ·{" "}
-              <a className="text-emerald-700 hover:underline" href={`https://stellar.expert/explorer/testnet/tx/${a.tx_hash}`} target="_blank" rel="noreferrer">
+              <EnlaceExplorer valor={a.tx_hash} href={urlTx(a.tx_hash)} className="text-emerald-700 hover:underline">
                 {a.tx_hash.slice(0, 8)}…
-              </a>
+              </EnlaceExplorer>
             </li>
           ))}
         </ul>

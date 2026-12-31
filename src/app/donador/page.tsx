@@ -64,7 +64,7 @@ async function Contenido() {
                 <div className="p-4">
                   <h2 className="font-semibold">{p.titulo}</h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    Aportaste <span className="font-medium text-emerald-700">{monto(p.aportado, "USDC")}</span>{cop(p.aportado, p.tasa)} · meta {monto(p.meta, p.moneda)}
+                    Aportaste <span className="font-medium text-emerald-700">{monto(p.aportado, "USDC")}</span>{cop(p.aportado, p.tasa)} · Monto a recaudar: {monto(p.meta, p.moneda)}
                   </p>
                 </div>
               </Link>

@@ -8,6 +8,7 @@ import { ESTADOS_CAMPANA_EVIDENCIA } from "@/lib/dominio/evidencias";
 import { avanceDeCampana, textoParaGrupo } from "@/lib/dominio/ejecucion";
 import { urlLectura } from "@/lib/storage";
 import { urlTx } from "@/lib/explorer";
+import EnlaceExplorer from "@/components/EnlaceExplorer";
 import { Badge, cop } from "../../comun";
 import CompletarHito from "@/components/escrow/CompletarHito";
 import FormularioEvidencia from "./FormularioEvidencia";
@@ -92,7 +93,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
               {puedeSubir && <FormularioEvidencia hitoId={h.id} />}
               {escrowActivo && (h.estado === "evidencia_enviada" || h.estado === "aprobado") && lista.length > 0 && !completados.has(h.id) && <CompletarHito hitoId={h.id} />}
               {completados.has(h.id) && h.estado !== "liberado" && <p className="mt-3 text-xs text-slate-500">Hito marcado como completado en el escrow.</p>}
-              {h.estado === "liberado" && av?.releaseTx && <p className="mt-3 text-xs text-slate-500">Fondos liberados a tu wallet. <a href={urlTx(av.releaseTx)} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">Ver la transacción</a></p>}
+              {h.estado === "liberado" && av?.releaseTx && <p className="mt-3 text-xs text-slate-500">Fondos liberados a tu wallet. <EnlaceExplorer valor={av.releaseTx} href={urlTx(av.releaseTx)} className="text-emerald-700 hover:underline">Ver la transacción</EnlaceExplorer></p>}
             </li>
           );
         })}

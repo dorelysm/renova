@@ -30,6 +30,10 @@ await check("2. todo hash/id on-chain simulado empieza por SIMULADO-", async () 
   }
   eq((await q("SELECT count(*)::int n FROM sello WHERE tx_hash IS NOT NULL"))[0].n, 0, "sello sin tx");
 });
+await check("meta de cada campaña simulada es personas o unidades, no el presupuesto", async () => {
+  const m = await q("SELECT c.meta FROM campana c JOIN grupo g ON g.id=c.grupo_id WHERE g.nombre_organizacion LIKE '%(simulado)' ORDER BY c.meta");
+  eq(m.map((x) => Number(x.meta)).join(","), "12,25,40,60,150", "metas");
+});
 await check("3. aportes confirmados de campañas fondeadas = presupuesto/tasa (4000)", async () => {
   for (const t of ["Huerta comunitaria y compostaje en Soledad", "Biblioteca móvil de reciclaje"]) {
     const r = (await q("SELECT c.presupuesto, COALESCE(SUM(a.monto_usdc),0) s FROM campana c LEFT JOIN aporte a ON a.campana_id=c.id AND a.estado='confirmado' WHERE c.titulo=$1 GROUP BY c.id", [t]))[0];

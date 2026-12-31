@@ -8,6 +8,9 @@ import { ETIQUETA_ESPECIE, especiePublica } from "@/lib/dominio/especie";
 import { urlContrato, urlTx } from "@/lib/explorer";
 import { PORCENTAJE_COMISION, tieneEscrowReal } from "@/lib/comision";
 import Cargando from "@/components/Cargando";
+import EnlaceExplorer from "@/components/EnlaceExplorer";
+import { textoCop } from "@/lib/cop";
+import { usdcConCop } from "@/lib/formato";
 import AuditarRed from "@/components/AuditarRed";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,8 +22,8 @@ const ESTADO_HITO: Record<string, string> = {
 };
 const num = (n: number, m: string) => `${n.toLocaleString("es-CO", { maximumFractionDigits: 2 })} ${m}`;
 const fecha = (d: Date) => new Date(d).toLocaleDateString("es-CO");
-const Enlace = ({ href, children }: { href: string; children: React.ReactNode }) => (
-  <a className="break-all font-mono text-sm text-emerald-700 underline" href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+const Enlace = (p: { valor: string; href: string; children: React.ReactNode }) => (
+  <EnlaceExplorer {...p} className="break-all font-mono text-sm text-emerald-700 underline" />
 );
 
 async function Contenido({ params }: { params: Promise<{ id: string }> }) {
@@ -33,24 +36,24 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <Link href={`/campanas/${t.id}`} className="text-sm text-emerald-700 underline">← {t.titulo}</Link>
+      <Link href={`/campanas/${t.id}`} className="hidden text-sm text-emerald-700 underline sm:inline">← {t.titulo}</Link>
       <h1 className="mt-2 text-3xl font-bold">Transparencia</h1>
       <p className="mt-1 text-slate-600">{t.titulo} · {t.organizacion}</p>
       <p className="mt-2 text-sm text-slate-600">
-        Cualquier persona puede auditar esta campaña. Los datos se leen de la base de la plataforma y cada movimiento enlaza a su transacción en Stellar testnet.
+        Cualquier persona puede auditar esta campaña. Los datos se leen de la base de la plataforma y cada movimiento real enlaza a su transacción en Stellar testnet; los marcados como «Simulado» son datos de ejemplo y no existen en la red.
       </p>
 
       <dl className="mt-6 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Recibido</dt><dd className="text-2xl font-semibold text-emerald-700">{num(t.recibido, "USDC")}</dd></div>
-        <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Liberado a hitos</dt><dd className="text-2xl font-semibold">{t.liberado == null ? "—" : num(t.liberado, "USDC")}</dd></div>
-        <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Pendiente por liberar</dt><dd className="text-2xl font-semibold">{t.pendiente == null ? "—" : num(t.pendiente, "USDC")}</dd></div>
+        <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Recibido</dt><dd className="text-2xl font-semibold text-emerald-700">{num(t.recibido, "USDC")}</dd>{textoCop(t.recibido, t.tasa) && <dd className="text-sm text-slate-600">{textoCop(t.recibido, t.tasa)}</dd>}</div>
+        <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Liberado a hitos</dt><dd className="text-2xl font-semibold">{t.liberado == null ? "—" : num(t.liberado, "USDC")}</dd>{t.liberado != null && t.tasa != null && <dd className="text-sm text-slate-600">{textoCop(t.liberado, t.tasa)}</dd>}</div>
+        <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Pendiente por liberar</dt><dd className="text-2xl font-semibold">{t.pendiente == null ? "—" : num(t.pendiente, "USDC")}</dd>{t.pendiente != null && t.tasa != null && <dd className="text-sm text-slate-600">{textoCop(t.pendiente, t.tasa)}</dd>}</div>
       </dl>
       {t.liberado == null && <p className="mt-2 text-sm text-slate-600">Esta campaña no tiene tasa COP/USDC congelada; lo liberado y lo pendiente no se pueden calcular en USDC.</p>}
 
       {t.escrowId && (
         <p className="mt-4 text-sm text-slate-700">
-          Escrow (Trustless Work): <Enlace href={urlContrato(t.escrowId)}>{t.escrowId}</Enlace>
-          {t.escrowTxHash && <> · creación: <Enlace href={urlTx(t.escrowTxHash)}>{t.escrowTxHash.slice(0, 12)}…</Enlace></>}
+          Escrow (Trustless Work): <Enlace valor={t.escrowId} href={urlContrato(t.escrowId)}>{t.escrowId}</Enlace>
+          {t.escrowTxHash && <> · creación: <Enlace valor={t.escrowTxHash} href={urlTx(t.escrowTxHash)}>{t.escrowTxHash.slice(0, 12)}…</Enlace></>}
         </p>
       )}
 
@@ -64,7 +67,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         {t.hitos.map((h) => (
           <li key={h.orden} className="rounded-lg border border-slate-200 p-4">
             <div className="flex items-start justify-between gap-3">
-              <p className="font-medium">{h.orden}. {h.descripcion} <span className="font-normal text-slate-500">({num(h.monto, t.moneda)})</span></p>
+              <p className="font-medium">{h.orden}. {h.descripcion} <span className="font-normal text-slate-500">· {t.moneda === "USDC" ? usdcConCop(h.monto, t.tasa) : num(h.monto, t.moneda)}</span></p>
               <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{ESTADO_HITO[h.estado] ?? h.estado}</span>
             </div>
             {h.evidencias.map((e, i) => (
@@ -75,7 +78,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
             ))}
             {h.releaseTxHash && (
               <p className="mt-2 text-sm text-slate-600">
-                Liberación{h.liberadoEn ? ` (${fecha(h.liberadoEn)})` : ""}: <Enlace href={urlTx(h.releaseTxHash)}>{h.releaseTxHash}</Enlace>
+                Liberación{h.liberadoEn ? ` (${fecha(h.liberadoEn)})` : ""}: <Enlace valor={h.releaseTxHash} href={urlTx(h.releaseTxHash)}>{h.releaseTxHash}</Enlace>
               </p>
             )}
           </li>
@@ -88,7 +91,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       ) : (
         <ul className="mt-3 space-y-1 text-sm text-slate-600">
           {t.aportes.map((a) => (
-            <li key={a.txHash}>{fecha(a.fecha)} · {num(a.monto, "USDC")} · <Enlace href={urlTx(a.txHash)}>{a.txHash.slice(0, 12)}…</Enlace></li>
+            <li key={a.txHash}>{fecha(a.fecha)} · {usdcConCop(a.monto, t.tasa)} · <Enlace valor={a.txHash} href={urlTx(a.txHash)}>{a.txHash.slice(0, 12)}…</Enlace></li>
           ))}
         </ul>
       )}
@@ -113,7 +116,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
                   </ol>
                   {i.anclas.map((a) => (
                     <p key={a.paso} className="mt-2 text-sm text-slate-600">
-                      Ancla de {a.paso === "validacion" ? "validación" : "entrega"} en Stellar: <Enlace href={urlTx(a.txHash)}>{a.txHash.slice(0, 12)}…</Enlace>
+                      Ancla de {a.paso === "validacion" ? "validación" : "entrega"} en Stellar: <Enlace valor={a.txHash} href={urlTx(a.txHash)}>{a.txHash.slice(0, 12)}…</Enlace>
                       {a.coincide ? " · el hash coincide con este registro" : " · el registro cambió después del ancla"}
                       <span className="block break-all font-mono text-xs text-slate-600">{a.etiqueta} · SHA-256: {a.hash}</span>
                     </p>

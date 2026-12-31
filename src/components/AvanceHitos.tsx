@@ -3,6 +3,7 @@ import { ETAPAS_HITO, resumenAvance, textoParaGrupo, textoParaRs, type HitoAvanc
 import { urlTx } from "@/lib/explorer";
 import { estimarComision } from "@/lib/comision";
 import { pesos } from "@/lib/formato";
+import EnlaceExplorer from "@/components/EnlaceExplorer";
 
 const ESTADO: Record<string, string> = { pendiente: "Pendiente", evidencia_enviada: "Evidencia enviada", aprobado: "Aprobado", liberado: "Liberado" };
 
@@ -56,7 +57,7 @@ export default function AvanceHitos({ hitos, rol, hrefEvidencias, conComision }:
               {h.ultimoRechazo && <p className="mt-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">Motivo del rechazo: {h.ultimoRechazo}</p>}
               {h.releaseTx && (
                 <p className="mt-1 text-xs text-slate-500">
-                  Liberación en la red: <a href={urlTx(h.releaseTx)} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">{h.releaseTx.slice(0, 10)}…</a>
+                  Liberación en la red: <EnlaceExplorer valor={h.releaseTx} href={urlTx(h.releaseTx)} className="text-emerald-700 hover:underline">{h.releaseTx.slice(0, 10)}…</EnlaceExplorer>
                 </p>
               )}
               {hrefEvidencias && h.estado !== "liberado" && (

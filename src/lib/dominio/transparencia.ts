@@ -24,6 +24,8 @@ export type Transparencia = {
   organizacion: string;
   estado: string;
   moneda: "COP" | "USDC";
+  /** COP por 1 USDC congelada en la campaña; null si no tiene. */
+  tasa: number | null;
   escrowId: string | null;
   escrowTxHash: string | null;
   /** Siempre en USDC. */
@@ -82,6 +84,7 @@ export async function transparenciaCampana(ex: Consulta, campanaId: string): Pro
     organizacion: c.nombre_organizacion as string,
     estado: c.estado as string,
     moneda: enUsdc ? "USDC" : "COP",
+    tasa: enUsdc ? tasa : null,
     escrowId: (c.escrow_id as string | null) ?? null,
     escrowTxHash: (c.escrow_tx_hash as string | null) ?? null,
     recibido,

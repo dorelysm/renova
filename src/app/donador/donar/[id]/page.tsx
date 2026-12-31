@@ -30,7 +30,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       <Link href={`/campanas/${id}`} className="text-sm text-emerald-700 underline">← Volver a la campaña</Link>
       <h1 className="mt-2 text-3xl font-bold">Aportar a {c.titulo}</h1>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-slate-500">Meta</dt><dd>{meta == null ? "—" : `${meta} USDC`}</dd>
+        <dt className="text-slate-500">Monto a recaudar</dt><dd>{meta == null ? "—" : `${meta} USDC`}</dd>
         <dt className="text-slate-500">Fondeado</dt><dd>{fondeado} USDC</dd>
         <dt className="text-slate-500">Falta</dt><dd>{resto} USDC</dd>
       </dl>
