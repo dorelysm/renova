@@ -61,13 +61,15 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
       </nav>
       {vista !== "liberar" && hitos.length === 0 && <p className="mt-6 text-slate-600">No hay evidencias pendientes de revisión.</p>}
       <ul className="mt-6 space-y-6">
-        {(vista === "liberar" ? [] : hitos).map((h) => (
+        {(vista === "liberar" ? [] : hitos).map((h) => {
+          const vistas = evs.filter((e) => e.hito_id === h.id);
+          return (
           <li key={h.id} className="rounded-xl border border-slate-200 p-5">
             <p className="font-semibold">{h.titulo} · Hito {h.orden}: {h.descripcion}</p>
             <p className="text-sm text-slate-500">{h.nombre_organizacion} · {cop(h.monto)} · <Link href={`/rs/campanas/${h.campana_id}`} className="text-emerald-700 underline">Ver la campaña</Link></p>
             <p className="mt-1 text-xs text-slate-600">{h.completado ? "El grupo ya marcó el hito como completado en el escrow." : "El grupo aún no marcó el hito como completado: puedes aprobar la evidencia y lo marcará después; los fondos solo se liberan con esa firma."}</p>
             <ul className="mt-4 space-y-3">
-              {evs.filter((e) => e.hito_id === h.id).map((e) => {
+              {vistas.map((e) => {
                 const url = urls.get(e.id);
                 const pdf = e.archivo_key.endsWith(".pdf");
                 return (
@@ -90,9 +92,10 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
                 );
               })}
             </ul>
-            <AccionesEvidencia hitoId={h.id} />
+            <AccionesEvidencia hitoId={h.id} evidenciaIds={vistas.map((e) => e.id)} sinVista={vistas.some((e) => !urls.has(e.id))} />
           </li>
-        ))}
+          );
+        })}
       </ul>
       {vista !== "revisar" && porLiberar.length > 0 && (
         <section className="mt-10">
