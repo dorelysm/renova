@@ -7,7 +7,7 @@ import { Badge, cop } from "@/app/grupo/campanas/comun";
 import Cargando from "@/components/Cargando";
 
 type SP = Promise<{ estado?: string | string[] }>;
-const FILTROS = ["en_revision", "corregida", "aprobada", "rechazada", "descartada", "publicada", "en_ejecucion", "completada", "borrador", "todas"];
+const FILTROS = ["en_revision", "corregida", "aprobada", "rechazada", "descartada", "publicada", "en_ejecucion", "completada", "cancelada", "borrador", "todas"];
 
 async function Contenido({ searchParams }: { searchParams: SP }) {
   await connection();

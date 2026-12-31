@@ -23,8 +23,8 @@ async function leerTx(hash: string, escrowId: string | null, grupoWallet: string
   }
 }
 
-/** Saldo en USDC de un contrato: simula SAC.balance(contrato) en Soroban RPC. */
-async function leerSaldo(escrowId: string): Promise<number | null> {
+/** Saldo en stroops de USDC de un contrato: simula SAC.balance(contrato) en Soroban RPC. null si no se pudo leer. */
+export async function leerSaldoStroops(escrowId: string): Promise<bigint | null> {
   try {
     const sac = new Asset(USDC_CODIGO, USDC_EMISOR).contractId(Networks.TESTNET);
     const tx = new TransactionBuilder(new Account(CUENTA_LECTURA, "0"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
@@ -33,11 +33,16 @@ async function leerSaldo(escrowId: string): Promise<number | null> {
       .build();
     const r = await new rpc.Server(RPC_URL).simulateTransaction(tx);
     if (!rpc.Api.isSimulationSuccess(r) || !r.result) return null;
-    return Number(scValToNative(r.result.retval)) / 1e7;
+    return BigInt(scValToNative(r.result.retval));
   } catch (e) {
     console.error("[auditoria] no se pudo leer el saldo del escrow:", e instanceof Error ? e.message : String(e));
     return null;
   }
+}
+
+async function leerSaldo(escrowId: string): Promise<number | null> {
+  const s = await leerSaldoStroops(escrowId);
+  return s === null ? null : Number(s) / 1e7;
 }
 
 export async function leerRed(e: EntradaAuditoria, grupoWallet: string | null): Promise<DatosRed> {

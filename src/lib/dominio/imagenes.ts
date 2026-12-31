@@ -107,7 +107,8 @@ export async function imagenPublica(db: Consulta, id: string): Promise<{ datos: 
     `SELECT i.datos, i.mime FROM imagen i
       WHERE i.id = $1 AND (
         EXISTS (SELECT 1 FROM grupo g JOIN usuario u ON u.id = g.usuario_id WHERE g.foto_id = i.id AND u.activo = true)
-        OR EXISTS (SELECT 1 FROM campana c WHERE c.portada_id = i.id AND c.estado IN ('publicada','en_ejecucion','completada')))`,
+        OR EXISTS (SELECT 1 FROM campana c WHERE c.portada_id = i.id AND (c.estado IN ('publicada','en_ejecucion','completada')
+          OR (c.estado = 'cancelada' AND EXISTS (SELECT 1 FROM cancelacion x WHERE x.campana_id = c.id)))))`,
     [id],
   );
   const row = r.rows[0];

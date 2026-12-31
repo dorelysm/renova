@@ -29,6 +29,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const entrada: EntradaAuditoria = {
     escrowId: t.escrowId, moneda: t.moneda, recibido: t.recibido, liberado: t.liberado,
     aportes: t.aportes.map((a) => ({ monto: a.monto, txHash: a.txHash })),
+    traslados: t.traslados.map((x) => ({ monto: x.monto, txHash: x.txHash })),
     hitos: t.hitos.map((h) => ({ orden: h.orden, estado: h.estado, monto: h.monto, releaseTxHash: h.releaseTxHash })),
   };
   try {

@@ -80,6 +80,8 @@ export async function registrarEvidencia(db: Ejecutor, i: NuevaEvidencia): Promi
   if (desc.length > 2000) throw new ErrorDominio("La descripción es demasiado larga.");
   return conTx(db, async () => {
     await db.query("SELECT id FROM hito WHERE id = $1 FOR UPDATE", [i.hitoId]);
+    // Frena una cancelación simultánea (mismo orden de bloqueo que la liberación: hito y luego campaña).
+    await db.query("SELECT c.id FROM campana c JOIN hito h ON h.campana_id = c.id WHERE h.id = $1 FOR SHARE OF c", [i.hitoId]);
     await verificarHitoSubible(db, i.hitoId, i.usuarioId);
     const ev = (await db.query(
       `INSERT INTO evidencia (hito_id, archivo_key, sha256, descripcion, cumple_privacidad)
@@ -119,6 +121,8 @@ export async function revisarHito(
   await conTx(db, async () => {
     const h = (await db.query("SELECT estado FROM hito WHERE id = $1 FOR UPDATE", [hitoId])).rows[0];
     if (!h) throw new ErrorDominio("Hito no encontrado.");
+    const c = (await db.query("SELECT c.estado FROM campana c JOIN hito h ON h.campana_id = c.id WHERE h.id = $1 FOR SHARE OF c", [hitoId])).rows[0];
+    if (c?.estado === "cancelada") throw new ErrorDominio("La campaña está cancelada; ya no se revisan evidencias.");
     if (h.estado !== "evidencia_enviada") throw new ErrorDominio("El hito no tiene evidencia pendiente de revisión.");
     const pendientes = (await db.query("SELECT id FROM evidencia WHERE hito_id=$1 AND estado='enviada'", [hitoId])).rows;
     if (pendientes.length !== ids.length || !pendientes.every((e) => ids.includes(e.id))) throw new ErrorDominio(RECARGA);

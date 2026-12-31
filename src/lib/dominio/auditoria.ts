@@ -45,6 +45,8 @@ export type EntradaAuditoria = {
   liberado: number | null;
   aportes: { monto: number; txHash: string }[];
   hitos: { orden: number; estado: string; monto: number; releaseTxHash: string | null }[];
+  /** Traslados al Fondo de RS (campañas canceladas). */
+  traslados?: { monto: number; txHash: string }[];
 };
 
 export type EstadoFila = "coincide" | "difiere" | "no_encontrada" | "simulado" | "sin_dato";
@@ -84,7 +86,7 @@ export const esHashReal = (h: string | null | undefined): h is string => !!h && 
 
 /** Hashes reales que hay que consultar en Horizon (los simulados y los vacíos se saltan). */
 export function hashesAConsultar(e: EntradaAuditoria): string[] {
-  const hs = [...e.aportes.map((a) => a.txHash), ...e.hitos.filter((h) => h.estado === "liberado").map((h) => h.releaseTxHash)];
+  const hs = [...e.aportes.map((a) => a.txHash), ...e.hitos.filter((h) => h.estado === "liberado").map((h) => h.releaseTxHash), ...(e.traslados ?? []).map((t) => t.txHash)];
   return [...new Set(hs.filter(esHashReal))];
 }
 
@@ -109,12 +111,14 @@ export function compararAuditoria(e: EntradaAuditoria, datos: DatosRed): Auditor
     // Los montos de los hitos solo son comparables si la campaña los tiene en USDC.
     filas.push(filaTx(`Liberación del hito ${h.orden}`, e.moneda === "USDC" ? h.monto : null, h.releaseTxHash, datos, "debitado"));
   }
+  const traslados = e.traslados ?? [];
+  traslados.forEach((t, i) => filas.push(filaTx(`Traslado al Fondo de RS ${i + 1}`, t.monto, t.txHash, datos, "debitado")));
   if (e.escrowId && e.liberado != null) {
-    const esperado = Math.max(0, e.recibido - e.liberado);
+    const esperado = Math.max(0, redondear(e.recibido - e.liberado - traslados.reduce((s, t) => s + t.monto, 0)));
     const real = datos.saldoEscrow;
     const simulado = e.escrowId.startsWith(PREFIJO_SIMULADO);
     filas.push({
-      concepto: "Saldo del escrow (recibido − liberado)",
+      concepto: traslados.length ? "Saldo del escrow (recibido − liberado − trasladado)" : "Saldo del escrow (recibido − liberado)",
       enBase: esperado,
       enRed: simulado ? null : real,
       estado: simulado ? "simulado" : real == null ? "sin_dato" : igual(esperado, real) ? "coincide" : "difiere",

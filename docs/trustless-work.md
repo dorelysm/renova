@@ -72,3 +72,57 @@ Del OpenAPI (`docs-json`): `fund-escrow` solo describe `amount` ("Amount to tran
 1. Conectar la wallet RS (`GAG76Z...I5IO`) en `dapp.trustlesswork.com`, completar perfil (nombre, correo, caso de uso) y en Settings > API Keys > Testnet pulsar "Request API Key". Se muestra una sola vez: copiarla.
 2. Poner en Railway/`.env`: `TRUSTLESS_API_URL=https://dev.api.trustlesswork.com` y `TRUSTLESS_API_KEY=<clave>`.
 3. Fondear con XLM de prueba y añadir trustline USDC (emisor arriba) en las wallets de RS, del grupo y de donantes; pedir USDC en `faucet.circle.com`.
+
+## Cancelación (verificado en testnet)
+Experimento del 2026-12-31 con `scripts/experimento-cancelacion.mjs` (API dev, cuentas y token clásico desechables `RNVT` con su SAC). Las operaciones que funcionaron se enviaron y se comprobaron con saldos reales y movimientos en Horizon. Los "rechazado" son 400 de la API al construir el XDR (no se envió nada).
+
+Contratos de prueba: control de `release` `CC5K6LVMEQGUHONMHRFAGCOXXK7DT3QZ5YJY73GY26U3T4PXZTXKQGVR`; disputa con roles actuales `CBXRXHNVWHLVSUZIJPTCCU5SOZ34CIMMPLBV55HMODSLWG5NQ242VGEN`; plataforma aparte `CBI5XUZ6VFEI35KHE2RITRHUSP7DGU5IRPXQG3ZJHDRB4UOXUA7RQZE7`; fondeo parcial `CDN6ENJLXC5YTKHO63MQXZSWAKSCPPMZIB5FKSOL25GE3YNTUPBZGLSN` y `CA7XZHBC5PLL54T2AZCHUWCSY2NK3NVXKYYKAEAO64E2DWXFK3TPKB3U`; hitos mixtos `CCRUOGPLZYP2IOPSZXHMN7ICBOXXM3KE63B3242RQROPPUODW2IQ5FJP`; sumas `CBAHM4NWS5C2BEMW3HUQKUCE6R6W7U35JQ6KLSURTWMUH6H7FDQQZIDG`; fondeo y `withdraw` `CBD3K6DJBMGQ6YSISASJV5SRXRCE2B7JUPHXX4ZAKQ2RL5FWDPEZ2CQZ`.
+
+**Condiciones de la prueba (limitan lo que demuestra)**
+- El deploy exige trustline USDC en las wallets de rol aunque el escrow use otro token; bastó con añadir la del USDC oficial, sin saldo.
+- La comisión del protocolo va a `GA6KH5VWPCHBOEF63X57SPX6T4H366YFFKKGCVDBTXT2N7JVL6PJCK7G`, que no tiene trustline de `RNVT`: con montos normales `release` y `resolve` fallan con "Escrow not found" (`withdraw` usa la misma cuenta, no se probó a ese tamaño). Es el error #13 del SAC (falta trustline, visto en los eventos de una simulación), que la API lee como el #13 del contrato, `EscrowNotFound`. Por eso se usaron montos un millón de veces menores (10 = 0,00001), con comisión 0. **La comisión no se verificó con envíos**, solo simulada (abajo); después se confirmó en `resolve` con USDC (ver "Probado en la aplicación").
+
+**Resultados** (RS = todos los roles de control; grupo = `serviceProvider` y `receiver`)
+| Caso | Resultado |
+|---|---|
+| RS abre disputa | Rechazado: "The dispute resolver cannot be the one to raise a dispute" |
+| Wallet sin rol abre disputa | Rechazado |
+| Grupo abre disputa, RS resuelve 100 % a RS | Funciona. **Con los roles actuales, RS no puede cancelar un hito sin la firma del grupo** |
+| `platformAddress` = wallet aparte | Esa wallet abre la disputa y RS resuelve a RS: **no hace falta el grupo** |
+| RS resuelve 100 % a una wallet sin rol | Funciona. Solo el `disputeResolver` puede resolver |
+| Hito liberado | No se puede disputar |
+| Hito aprobado sin liberar | El grupo puede disputarlo; en disputa ya no se puede liberar; RS resuelve |
+| Hito pendiente | Se disputa y resuelve igual; resolver sin disputa: "Milestone not in dispute" |
+| Fondeo parcial, saldo menor que el hito | `release` rechazado ("balance must be equal..."); resolver el monto completo: "Insufficient funds"; resolver hasta el saldo funciona y deja el hito `resolved` |
+| Saldo 1,5 hitos (3 hitos iguales) | `release` del primero **funciona** (no exige el total); el segundo se resuelve por lo que queda |
+| Hito sin saldo | Se puede disputar, pero no resolver (0, lista vacía o más que el saldo se rechazan). Queda abierto y bloquea `withdraw` mientras no se fondee. Inferido (secuencia no probada): disputar todos los abiertos y dar a cada uno algo antes de agotar el saldo |
+| Suma de `distributions` | Igual o menor que el monto del hito (también con dos destinatarios); mayor se rechaza. Lo no repartido queda en el contrato |
+| `fund-escrow` tras disputa, resolución o `withdraw` | Funcionó en todos los intentos; varios signers suman al mismo saldo |
+| `withdraw-remaining-funds` | Solo con **todos** los hitos liberados o resueltos, solo el `disputeResolver`, a cualquier wallet, parcial o total, repetible; más que el saldo se rechaza |
+
+**Cuerpos que funcionaron** (`amount` en unidades del token, número)
+- `dispute-milestone`: `{ contractId, milestoneIndex: "0", signer }`
+- `resolve-milestone-dispute`: `{ contractId, disputeResolver, milestoneIndex: "0", distributions: [{ address, amount }] }`
+- `withdraw-remaining-funds`: `{ contractId, disputeResolver, distributions: [{ address, amount }] }`
+
+**XDR sin firmar** (una invocación al contrato del escrow; fuente = quien firma; montos `i128` en stroops)
+- `fund_escrow(signer: address, expected_escrow: map, amount: i128)`
+- `dispute_milestone(milestone_index: u32, signer: address)`
+- `release_milestone_funds(release_signer: address, trustless_work_address: address, milestone_index: u32)`
+- `resolve_milestone_dispute(dispute_resolver: address, milestone_index: u32, trustless_work_address: address, distributions: map<address, i128>)`
+- `withdraw_remaining_funds(dispute_resolver: address, trustless_work_address: address, distributions: map<address, i128>)`
+
+Esto resuelve los puntos 1, 2, 3 y 5 de "NO VERIFICADO" (liberación parcial, varios signers, XDR y `balance` de `fund-escrow`, unidad de `amount`).
+
+**Simulado, no enviado** (`simulateTransaction` sobre los contratos de prueba)
+- `resolve` con montos normales, poniendo como `trustless_work_address` una wallet con trustline: la suma declarada es **bruta** y el 0,3 % se descuenta **a cada destino** (6 + 4: llegan 5,982 y 3,988; comisión 0,03). 9,97 de 10 se trata igual: llega 9,94009.
+- `dispute_milestone` firmado por RS: el propio contrato lo rechaza (`DisputeResolverCannotDisputeTheMilestone`), no solo la API.
+
+**Probado en la aplicación (31-dic), con wallets reales y USDC de testnet**
+- Campaña cancelada tras una donación de 5 USDC: el grupo firmó la disputa y RS la resolución. Tx `c838dca544bc9993562da81a2e5f9b713774d1d55447d4e319f046911d106562`: 4,985 USDC al fondo y 0,015 (0,3 %) de comisión. La auditoría pública en la red coincidió 3 de 3.
+- Así, en `resolve` la comisión sale de lo que recibe el destino, como se había simulado (el OpenAPI dice "post-fees").
+
+**Sin verificar**
+- Comisión en `withdraw` (ni simulada).
+- Un traslado con más de un hito con USDC, y los demás casos de la tabla con USDC oficial y montos con comisión.
+- Si `approver` o `releaseSigner` en wallets distintas de RS pueden abrir disputas.

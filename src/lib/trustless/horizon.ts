@@ -1,6 +1,6 @@
 // Consulta pública a Horizon (testnet) para saber si una transacción ya quedó en la red.
 import { HORIZON_URL } from "@/lib/stellar/sello";
-import { compararTransferencia, type TransferenciaEsperada } from "./transferencia";
+import { compararTransferencia, salidaDeContrato, type TransferenciaEsperada } from "./transferencia";
 
 export type EstadoTx = "exitosa" | "fallida" | "no_encontrada" | "desconocido";
 
@@ -46,4 +46,22 @@ export async function verificarTransferencia(hash: string, e: TransferenciaEsper
     r = await leerTransferencia(hash, e);
   }
   return r;
+}
+
+/** USDC (stroops) que una transacción exitosa sacó del escrow hacia `destino`. null si aún no se ve en la red. */
+export async function leerSalidaEscrow(hash: string, contrato: string, destino: string, intentos = 4): Promise<bigint | null> {
+  for (let i = 0; i < intentos; i++) {
+    if (i > 0) await new Promise((ok) => setTimeout(ok, 1500));
+    try {
+      if ((await estadoTransaccion(hash)) !== "exitosa") continue;
+      const res = await fetch(`${HORIZON_URL}/transactions/${hash}/operations?limit=200`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!res.ok) continue;
+      const ops = ((await res.json()) as { _embedded?: { records?: unknown } })._embedded?.records;
+      const salida = Array.isArray(ops) ? salidaDeContrato(ops, contrato, destino) : null;
+      if (salida) return salida.salidoStroops;
+    } catch (err) {
+      console.error("[horizon] no se pudieron consultar las operaciones:", err instanceof Error ? err.message : String(err));
+    }
+  }
+  return null;
 }

@@ -9,7 +9,7 @@ import Cancelar from "@/components/Cancelar";
 type Inicial = { id?: string; titulo: string; descripcion: string; meta: string; presupuesto: string; lineaTematica: string; ods: string[]; entregables: string[]; hitos: { descripcion: string; monto: string }[]; necesidades: { descripcion: string; cantidad: string; valorUnitario: string }[] };
 const cop = pesos;
 
-export default function FormularioCampana({ inicial, soloLectura, reenvio }: { inicial: Inicial; soloLectura: boolean; reenvio?: boolean }) {
+export default function FormularioCampana({ inicial, soloLectura, reenvio, notasHitos }: { inicial: Inicial; soloLectura: boolean; reenvio?: boolean; notasHitos?: (string | null)[] }) {
   const router = useRouter();
   const [f, setF] = useState<Inicial>(inicial);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +109,7 @@ export default function FormularioCampana({ inicial, soloLectura, reenvio }: { i
             <input className={campo} disabled={soloLectura} maxLength={500} value={h.descripcion} placeholder={`Hito ${i + 1}: descripción`} onChange={(e) => setF({ ...f, hitos: f.hitos.map((x, k) => (k === i ? { ...x, descripcion: e.target.value } : x)) })} />
             <input type="number" min={1} className={`${campo} w-40`} disabled={soloLectura} value={h.monto} placeholder="Monto" onChange={(e) => setF({ ...f, hitos: f.hitos.map((x, k) => (k === i ? { ...x, monto: e.target.value } : x)) })} />
             {!soloLectura && <button type="button" className="rounded-lg border px-3 text-red-700" onClick={() => setF({ ...f, hitos: f.hitos.filter((_, k) => k !== i) })}>Quitar</button>}
+            {notasHitos?.[i] && <span className="shrink-0 self-center rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{notasHitos[i]}</span>}
           </div>
         ))}
         {!soloLectura && <button type="button" className="text-sm text-emerald-700 underline" onClick={() => setF({ ...f, hitos: [...f.hitos, { descripcion: "", monto: "" }] })}>+ Agregar hito</button>}

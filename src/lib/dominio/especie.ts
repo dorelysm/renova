@@ -140,7 +140,7 @@ export async function registrarDonacionEspecie(ex: Ejecutor, usuarioId: string, 
     const d = (await c.query("SELECT id, estado_verificacion FROM donador WHERE usuario_id = $1", [usuarioId])).rows[0];
     if (!d) throw new ErrorEspecie("Solo un donador puede registrar una donación en especie.");
     if (d.estado_verificacion !== "verificado") throw new ErrorEspecie("Tu verificación como donador debe estar aprobada por RS.");
-    const camp = (await c.query("SELECT estado FROM campana WHERE id = $1", [r.campanaId])).rows[0];
+    const camp = (await c.query("SELECT estado FROM campana WHERE id = $1 FOR SHARE", [r.campanaId])).rows[0];
     if (!camp) throw new ErrorEspecie("La campaña no existe.");
     if (!ESTADOS_CAMPANA_ESPECIE.includes(String(camp.estado))) throw new ErrorEspecie("La campaña no recibe donaciones en este momento.");
     if (r.entregableId) {

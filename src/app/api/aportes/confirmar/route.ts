@@ -48,6 +48,13 @@ export async function POST(req: Request) {
 
     // 3) Si ya está en la red no se reenvía; si no, enviar (si falla, Horizon decide si en realidad quedó).
     if ((await estadoTransaccion(txHash)) !== "exitosa") {
+      // Se vuelve a mirar justo antes de enviar: a una campaña cancelada no se le manda dinero.
+      const actual = (await db().query("SELECT estado FROM campana WHERE id = $1", [campanaId])).rows[0];
+      if (actual?.estado === "cancelada") {
+        // Un primer intento nunca salió; uno previo pudo salir y lo resuelve la reconciliación.
+        if (!r.previo) await conConexion((e) => marcarAporteFallido(e, txHash));
+        return Response.json({ error: "La campaña fue cancelada; no se envió el aporte." }, { status: 409 });
+      }
       const envio = await enviarFirmada(body.signedXdr, txHash, r.previo);
       if (envio === "rechazada") return rechazada();
       if (envio === "incierta") return reintentar();

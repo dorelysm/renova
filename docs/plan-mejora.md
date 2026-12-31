@@ -98,19 +98,24 @@ Resultado y transacciones en [`caso-testnet.md`](caso-testnet.md). Los pasos seg
 
 ## Fase 4. Pendientes funcionales
 
-### 4.1 Cancelación y Fondo de RS (G)
-- **Primero, un spike:** según la documentación de Trustless Work, quien resuelve una disputa [no puede abrirla](https://docs.trustlesswork.com/trustless-work/api-rest/deploy-1/change-dispute-flag). Hoy aprobador, firmante de liberación y resolutor son RS (`docs/trustless-work.md:27`), así que habrá que ver quién la abre o cambiar los roles.
-- **Luego:** RF-49 y RF-50: estado "Cancelada" con motivo, transferencia firmada por RS, hash visible en transparencia.
-- **Confirmar con la fundación:** wallet del fondo y tratamiento legal (SRS, pregunta 19 y nota v0.4).
+### 4.1 Cancelación y Fondo de RS (G, hecho y probado en local el 31-dic)
+- **Probado en testnet** con cuentas desechables (`scripts/experimento-cancelacion.mjs`; detalle en `docs/trustless-work.md`): RS no puede abrir una disputa; el grupo, o una wallet de disputas separada, sí. Después RS envía el saldo al fondo. Esa prueba usó un token propio en montos mínimos.
+- **Hecho (RF-49, RF-50):** RS cancela con motivo una campaña publicada o en ejecución; se bloquean aportes, evidencias y liberaciones; el traslado avanza paso a paso según el saldo real del escrow; cada hash se registra solo al verificarse en la red y se ve en la transparencia.
+- **Wallet del fondo:** la de RS (`RENOVA_WALLET_FONDO` permite cambiarla).
+- **Límite:** en los escrows ya creados, el grupo debe firmar la disputa; si no lo hace, el dinero queda retenido. Para escrows nuevos, `RENOVA_WALLET_DISPUTAS` (una cuarta wallet, opcional) evita depender del grupo.
+- **Probado en la aplicación con wallets reales (31-dic):** campaña cancelada tras una donación de 5 USDC; el grupo firmó la disputa y RS la resolución. En la transacción de testnet `c838dca544bc9993562da81a2e5f9b713774d1d55447d4e319f046911d106562` el fondo recibió 4,985 USDC y 0,015 (0,3 %) fue la comisión; la auditoría pública en la red coincidió 3 de 3.
+- **Falta:** confirmar con la fundación el tratamiento legal (SRS, pregunta 19 y nota v0.4); comprobar la comisión al retirar excedentes (`withdraw-remaining-funds`); probar un traslado con más de un hito.
 
 ### 4.2 Ingreso con correo o Google (G, integrado y probado en local)
 - **Hecho (30-dic):** botón en `/ingresar` para donadores, firma con Pollar según la dirección, avisos de custodia, cierre de sesión; la página de prueba se borró.
 - **Probado en el navegador (30-dic):** ingreso, registro, recarga, salida e ingreso con wallet propia.
 - **Donación con Pollar probada (30-dic):** 10 USDC confirmados desde la pantalla de donar.
-- **Falta:** cabecera CSP (fase 3); los modales de Pollar salen en inglés.
+- **Cabecera CSP:** hecha en la fase 3.
+- **Modales de Pollar en inglés (31-dic):** la versión 0.12.0 no tiene opción de idioma, solo de estilos. Queda así hasta que Pollar la ofrezca.
 - **Idea:** la wallet de [Pollar](https://github.com/pollar-xyz/pollar) es **otra forma de firmar**, no otra identidad: no cambian `usuario.wallet`, la sesión ni los roles. El cambio se concentra en `ConectarWallet.tsx` y `firmarConWallet`, primero solo para donadores.
 - **Probado el 30-dic en testnet** (página aislada `/spike/pollar`): el servidor aceptó el desafío firmado; se activó la trustline de USDC; `fund_escrow` firmado sin enviar fue aceptado por el validador (con `skipSponsorship`: sin *fee-bump*).
-- **No probado:** que Pollar revoque la sesión en su servidor al salir, y el modo Live.
+- **Salida:** según la documentación del paquete, `logout()` revoca la sesión de este dispositivo en el servidor de Pollar, sin garantía si falla la llamada; no comprobado en vivo.
+- **No probado:** el modo Live.
 - **Configuración en Pollar:** módulo Wallets encendido, clave publicable, origen y URI de redirección de la aplicación.
 - **Wallet nueva, resuelto en testnet (30-dic):** con USDC en *Wallets > Tokens*, cuenta de fondeo, modo *Immediate* y 2 XLM iniciales, la wallet nace con 2 XLM y la trustline patrocinada, sin envíos a mano.
 - **Pendiente para un donante nuevo:** cómo consigue USDC (en testnet: faucet de Circle) y quién financia la cuenta de fondeo en producción.

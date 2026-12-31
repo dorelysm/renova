@@ -12,6 +12,8 @@ import EnlaceExplorer from "@/components/EnlaceExplorer";
 import { textoCop } from "@/lib/cop";
 import { usdcConCop } from "@/lib/formato";
 import AuditarRed from "@/components/AuditarRed";
+import AvisoCancelacion from "@/components/AvisoCancelacion";
+import { etiquetaHito } from "@/lib/hitos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESTADO_HITO: Record<string, string> = {
@@ -43,10 +45,12 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         Cualquier persona puede auditar esta campaña. Los datos se leen de la base de la plataforma y cada movimiento real enlaza a su transacción en Stellar testnet; los marcados como «Simulado» son datos de ejemplo y no existen en la red.
       </p>
 
+      <AvisoCancelacion t={t} />
+
       <dl className="mt-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Recibido</dt><dd className="text-2xl font-semibold text-emerald-700">{num(t.recibido, "USDC")}</dd>{textoCop(t.recibido, t.tasa) && <dd className="text-sm text-slate-600">{textoCop(t.recibido, t.tasa)}</dd>}</div>
         <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Liberado a hitos</dt><dd className="text-2xl font-semibold">{t.liberado == null ? "—" : num(t.liberado, "USDC")}</dd>{t.liberado != null && t.tasa != null && <dd className="text-sm text-slate-600">{textoCop(t.liberado, t.tasa)}</dd>}</div>
-        <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">Pendiente por liberar</dt><dd className="text-2xl font-semibold">{t.pendiente == null ? "—" : num(t.pendiente, "USDC")}</dd>{t.pendiente != null && t.tasa != null && <dd className="text-sm text-slate-600">{textoCop(t.pendiente, t.tasa)}</dd>}</div>
+        <div className="rounded-xl border border-slate-200 p-4"><dt className="text-sm text-slate-600">{t.cancelacion ? "Pendiente de trasladar" : "Pendiente por liberar"}</dt><dd className="text-2xl font-semibold">{t.pendiente == null ? "—" : num(t.pendiente, "USDC")}</dd>{t.pendiente != null && t.tasa != null && <dd className="text-sm text-slate-600">{textoCop(t.pendiente, t.tasa)}</dd>}</div>
       </dl>
       {t.liberado == null && <p className="mt-2 text-sm text-slate-600">Esta campaña no tiene tasa COP/USDC congelada; lo liberado y lo pendiente no se pueden calcular en USDC.</p>}
 
@@ -68,7 +72,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           <li key={h.orden} className="rounded-lg border border-slate-200 p-4">
             <div className="flex items-start justify-between gap-3">
               <p className="font-medium">{h.orden}. {h.descripcion} <span className="font-normal text-slate-500">· {t.moneda === "USDC" ? usdcConCop(h.monto, t.tasa) : num(h.monto, t.moneda)}</span></p>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{ESTADO_HITO[h.estado] ?? h.estado}</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{etiquetaHito(t.estado, h.estado, ESTADO_HITO)}</span>
             </div>
             {h.evidencias.map((e, i) => (
               <p key={i} className="mt-2 text-sm text-slate-600">

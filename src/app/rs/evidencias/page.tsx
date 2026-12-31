@@ -31,7 +31,7 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
   const hitos = (await db().query(
     `SELECT h.id, h.orden, h.descripcion, h.monto, c.id AS campana_id, c.titulo, g.nombre_organizacion, ${COMPLETADO} AS completado
        FROM hito h JOIN campana c ON c.id = h.campana_id JOIN grupo g ON g.id = c.grupo_id
-      WHERE h.estado = 'evidencia_enviada' ORDER BY c.titulo, h.orden`,
+      WHERE h.estado = 'evidencia_enviada' AND c.estado <> 'cancelada' ORDER BY c.titulo, h.orden`,
   )).rows;
   const evs = hitos.length
     ? (await db().query(

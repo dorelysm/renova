@@ -34,6 +34,8 @@ export type OpcionesXdr = {
   /** hitos: índice base 0 del hito. */
   indiceHito?: number;
   ahora?: Date;
+  /** Solo para registrar una transacción que la red YA muestra exitosa: no se exige vigencia. */
+  sinVigencia?: boolean;
 };
 
 export type ResultadoXdr = { hash: string; funcName: string; amountStroops?: bigint };
@@ -100,11 +102,13 @@ function validarFondeo(funcName: string, args: Parameters<typeof scValToNative>[
   return monto;
 }
 
-/**
- * Valida el XDR firmado. Lanza ErrorXdr (mensaje en español) si algo no cumple.
- * Devuelve el hash (hex), el nombre de la función y, en 'fund', el monto (args[2]) en stroops.
- */
-export function validarXdrEscrow(xdrB64: unknown, o: OpcionesXdr): ResultadoXdr {
+type OpInvocacion = {
+  type: string;
+  invokeContract: { contractAddress: Parameters<typeof Address.fromScAddress>[0]; functionName: unknown; args: Parameters<typeof scValToNative>[0][] };
+};
+
+/** Comprobaciones comunes: red, fuente, firma, vigencia y una sola operación. */
+function leerFirmada(xdrB64: unknown, o: { fuente: string; ahora?: Date; sinVigencia?: boolean; sinFirma?: boolean }): { hash: Uint8Array; fn: OpInvocacion } {
   if (typeof xdrB64 !== "string" || xdrB64.length < 20 || xdrB64.length > 20000) throw new ErrorXdr("XDR inválido.");
   let tx;
   try {
@@ -121,13 +125,13 @@ export function validarXdrEscrow(xdrB64: unknown, o: OpcionesXdr): ResultadoXdr 
   const firmada = tx.signatures.some((s) => {
     try { return kp.verify(hash, Buffer.from(s.signature.value)); } catch { return false; }
   });
-  if (!firmada) throw new ErrorXdr("La transacción no está firmada por tu wallet.");
+  if (!firmada && !o.sinFirma) throw new ErrorXdr("La transacción no está firmada por tu wallet.");
 
   const ahoraSeg = Math.floor((o.ahora ?? new Date()).getTime() / 1000);
   const tb = tx.timeBounds;
   const maxT = tb ? Number(tb.maxTime) : 0;
   // Trustless Work puede devolver XDR sin maxTime (0 = sin límite): no se rechaza, la secuencia de la cuenta y el tx_hash único frenan el replay.
-  if (tb && Number.isFinite(maxT) && maxT > 0) {
+  if (!o.sinVigencia && tb && Number.isFinite(maxT) && maxT > 0) {
     if (maxT < ahoraSeg) throw new ErrorXdr("La transacción expiró; vuelve a prepararla.");
     if (maxT > ahoraSeg + VENTANA_MAX_SEG) throw new ErrorXdr("La vigencia de la transacción es demasiado larga.");
   }
@@ -138,8 +142,17 @@ export function validarXdrEscrow(xdrB64: unknown, o: OpcionesXdr): ResultadoXdr 
   if (op.type !== "invokeHostFunction") throw falla();
   if (op.source !== undefined && op.source !== o.fuente) throw falla();
 
+  return { hash, fn: op.func as unknown as OpInvocacion };
+}
+
+/**
+ * Valida el XDR firmado. Lanza ErrorXdr (mensaje en español) si algo no cumple.
+ * Devuelve el hash (hex), el nombre de la función y, en 'fund', el monto (args[2]) en stroops.
+ */
+export function validarXdrEscrow(xdrB64: unknown, o: OpcionesXdr): ResultadoXdr {
+  const { hash, fn } = leerFirmada(xdrB64, o);
+  const falla = () => new ErrorXdr("Las operaciones de la transacción no son las esperadas.");
   // stellar-sdk 17: unión etiquetada ({ type, invokeContract: { contractAddress, functionName, args } }).
-  const fn = op.func as unknown as { type: string; invokeContract: { contractAddress: Parameters<typeof Address.fromScAddress>[0]; functionName: unknown; args: Parameters<typeof scValToNative>[0][] } };
   const esInvocacion = fn.type === "hostFunctionTypeInvokeContract";
   if (o.paso === "deploy") {
     return { hash: Buffer.from(hash).toString("hex"), funcName: esInvocacion ? String(fn.invokeContract.functionName) : fn.type };
@@ -171,4 +184,59 @@ export function validarXdrEscrow(xdrB64: unknown, o: OpcionesXdr): ResultadoXdr 
     if (!numericos.includes(BigInt(o.indiceHito))) throw new ErrorXdr("La transacción no corresponde a este hito.");
   }
   return { hash: Buffer.from(hash).toString("hex"), funcName };
+}
+
+export type PasoTrasladoXdr = "disputar" | "resolver" | "retirar";
+export type ResultadoTraslado = { hash: string; indice: number | null; montoStroops: bigint | null };
+
+// Firmas observadas en testnet (docs/trustless-work.md, «Cancelación»): nombre, número y posición de argumentos.
+const FORMA_TRASLADO: Record<PasoTrasladoXdr, { funcion: string; args: number; firmante: number; indice: number | null; destinos: number | null }> = {
+  disputar: { funcion: "dispute_milestone", args: 2, firmante: 1, indice: 0, destinos: null },
+  resolver: { funcion: "resolve_milestone_dispute", args: 4, firmante: 0, indice: 1, destinos: 3 },
+  retirar: { funcion: "withdraw_remaining_funds", args: 3, firmante: 0, indice: null, destinos: 2 },
+};
+
+/** Valida el XDR de disputa, resolución o retiro (firmado; `sinFirma` solo para revisar el que devuelve el proveedor). `destino` (Fondo de RS) es obligatorio si mueve fondos. */
+export function validarXdrTraslado(
+  xdrB64: unknown,
+  o: { paso: PasoTrasladoXdr; fuente: string; escrowId: string; destino?: string; ahora?: Date; sinVigencia?: boolean; sinFirma?: boolean },
+): ResultadoTraslado {
+  const { hash, fn } = leerFirmada(xdrB64, o);
+  const forma = FORMA_TRASLADO[o.paso];
+  const falla = () => new ErrorXdr("Las operaciones de la transacción no son las esperadas.");
+  if (fn.type !== "hostFunctionTypeInvokeContract") throw falla();
+  const inv = fn.invokeContract;
+  let contrato: string;
+  try { contrato = Address.fromScAddress(inv.contractAddress).toString(); } catch { throw falla(); }
+  if (contrato !== o.escrowId) throw new ErrorXdr("La transacción no corresponde al escrow de esta campaña.");
+  if (String(inv.functionName) !== forma.funcion) throw new ErrorXdr("La función invocada no corresponde a esta operación.");
+  if (inv.args.length !== forma.args) throw falla();
+  let nativos: unknown[];
+  let firmante: string;
+  try {
+    nativos = inv.args.map((a) => scValToNative(a));
+    firmante = Address.fromScVal(inv.args[forma.firmante]).toString();
+  } catch {
+    throw falla();
+  }
+  if (firmante !== o.fuente) throw falla();
+
+  let indice: number | null = null;
+  if (forma.indice !== null) {
+    const v = nativos[forma.indice];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 0) throw falla();
+    indice = v;
+  }
+  let montoStroops: bigint | null = null;
+  if (forma.destinos !== null) {
+    const mapa = nativos[forma.destinos];
+    if (typeof mapa !== "object" || mapa === null || Array.isArray(mapa) || mapa instanceof Uint8Array) throw falla();
+    const entradas = Object.entries(mapa as Record<string, unknown>);
+    if (entradas.length !== 1) throw falla();
+    const [destino, monto] = entradas[0];
+    if (!o.destino || destino !== o.destino) throw new ErrorXdr("El destino de la transacción no es el Fondo de RS.");
+    if (typeof monto !== "bigint" || monto <= BigInt(0)) throw falla();
+    montoStroops = monto;
+  }
+  return { hash: Buffer.from(hash).toString("hex"), indice, montoStroops };
 }

@@ -139,7 +139,7 @@ export default function Donar({ campanaId, restante, wallet }: { campanaId: stri
       <p className="text-xs text-slate-500">Tu nombre no se mostrará en vistas públicas; la plataforma y el equipo de Renova sí conocen tu aporte.</p>
       <div role="note" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">
         <p>
-          <strong>Antes de aportar:</strong> si esta campaña no llega a su meta antes del plazo o se detiene, lo que no se haya liberado queda retenido en el escrow; Renova aún no puede devolverlo ni moverlo. La fundación planea destinarlo a su Fondo para otras campañas (en desarrollo). Lo ya liberado a hitos aprobados no cambia.
+          <strong>Antes de aportar:</strong> si esta campaña no llega a su meta antes del plazo o se detiene, RS puede cancelarla. Lo que no se haya liberado no se devuelve y está destinado al Fondo de Reciclando Sonrisas para otras campañas, pero moverlo del escrow necesita además la firma del grupo: si el grupo no firma, se queda en el escrow. Cada traslado se publica con su transacción. Lo ya liberado a hitos aprobados no cambia.
         </p>
         <label className="mt-3 flex items-center gap-2 font-medium">
           <input type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} required />

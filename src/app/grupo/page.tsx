@@ -9,11 +9,26 @@ import { ACCIONES_GRUPO } from "@/lib/acciones";
 import { requireRole } from "@/lib/auth/session";
 import { ROLES } from "@/lib/roles";
 import Cargando from "@/components/Cargando";
+import { disputante } from "@/lib/dominio/cancelacion";
+import { campanaTraslado, leerTraslado } from "@/lib/trustless/traslado";
+
+/** ¿La campaña cancelada espera la firma del grupo? Si no se puede leer el escrow, no se anuncia el paso. */
+async function faltaDisputa(campanaId: string): Promise<boolean> {
+  try {
+    const c = await campanaTraslado(campanaId);
+    if (!c) return false;
+    const { paso, roles } = await leerTraslado(c);
+    return paso.tipo === "disputar" && disputante(roles).esGrupo;
+  } catch (e) {
+    console.error("[grupo] no se pudo leer el escrow:", e instanceof Error ? e.message : String(e));
+    return false;
+  }
+}
 
 async function Contenido() {
   await connection();
   const u = await requireRole("grupo");
-  const pasos = await pasosDeGrupo(db(), u.id);
+  const pasos = await pasosDeGrupo(db(), u.id, faltaDisputa);
   return (
     <>
       <Pendiente aviso={false} titulo={`Hola, ${u.nombre}`} detalle={ROLES.grupo.detalle} />

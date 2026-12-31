@@ -17,6 +17,7 @@ export type ProyectoApoyado = {
   tasa: number | null;
   /** Siempre en USDC. */
   aportado: number;
+  cancelada: boolean;
 };
 
 export type HitoDonador = {
@@ -65,7 +66,7 @@ function montoARecaudar(presupuesto: number, hitos: number[], tasa: number | nul
 /** Un proyecto por fila, con la suma de los aportes confirmados de este donador. */
 export async function proyectosDelDonador(ex: Ejecutor, usuarioId: string): Promise<ProyectoApoyado[]> {
   const r = await ex.query(
-    `SELECT c.id, c.titulo, c.linea_tematica AS linea, c.presupuesto, c.tasa_cop_usdc AS tasa, SUM(a.monto_usdc) AS aportado,
+    `SELECT c.id, c.titulo, c.estado, c.linea_tematica AS linea, c.presupuesto, c.tasa_cop_usdc AS tasa, SUM(a.monto_usdc) AS aportado,
             (SELECT array_agg(h.monto) FROM hito h WHERE h.campana_id = c.id) AS hitos
        FROM aporte a
        JOIN donador d ON d.id = a.donador_id
@@ -86,6 +87,7 @@ export async function proyectosDelDonador(ex: Ejecutor, usuarioId: string): Prom
       moneda: conTasa ? "USDC" : "COP",
       tasa: conTasa ? tasa : null,
       aportado: Number(f.aportado),
+      cancelada: f.estado === "cancelada",
     };
   });
 }
