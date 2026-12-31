@@ -85,7 +85,7 @@ El Sello Renova es el activo RENOVA en Stellar testnet. La verificación públic
 
 - **Primero el SRS.** Escribimos la [especificación de requisitos](docs/SRS.md) con requisitos numerados (RF y RNF), casos de uso y decisiones por confirmar con la fundación.
 - **Un issue por requisito, un PR por cambio.** Nada se sube directo a `main`: cada cambio va en una rama con su pull request y se revisa antes de mezclarse. Railway despliega `main` automáticamente.
-- **Pruebas automáticas** (`npm run test:<área>`, 26 áreas): reglas de negocio, autenticación, seguridad, escrow, evidencias, liberación, privacidad y más. Corren sobre una base PostgreSQL en memoria (PGlite) y no tocan la testnet, salvo `test:ancla:testnet`.
+- **Pruebas automáticas** (`npm test` las ejecuta todas; `npm run test:<área>`, una): reglas de negocio, autenticación, seguridad, escrow, evidencias, liberación, privacidad y más. Corren sobre una base PostgreSQL en memoria (PGlite) y no tocan la testnet, salvo `test:stellar`, `test:habilitacion:stellar` y `test:ancla:testnet`, que `npm test` omite.
 - **Privacidad revisada y repetible.** La revisión de lo que se escribe en la cadena está documentada y se puede volver a ejecutar.
 - **Probado de punta a punta en testnet:** aprobar una campaña crea el escrow, se dona, se sube evidencia y se libera por hito.
 - **Apoyo de IA.** Parte del código se escribió con asistencia de Claude Code; los commits lo indican.
@@ -135,6 +135,8 @@ npm install
 cp .env.example .env   # completar valores
 npm run dev
 ```
+
+`npm test` ejecuta todas las pruebas salvo las de testnet.
 
 Pruebas: `npm run test:<área>` (por ejemplo `test:campanas`, `test:imagenes`, `test:privacidad`). Usan una base en memoria y no tocan testnet, salvo `test:ancla:testnet`.
 
