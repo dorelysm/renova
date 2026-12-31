@@ -6,11 +6,16 @@ import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { ESTADOS_EDITABLES, type Estado } from "@/lib/dominio/campanas";
 import { avanceDeCampana } from "@/lib/dominio/ejecucion";
+import { imagenIncrustada } from "@/lib/dominio/imagenes";
 import FormularioCampana from "../FormularioCampana";
 import { Badge } from "../comun";
 import Cargando from "@/components/Cargando";
 import SubirImagen from "@/components/SubirImagen";
 import AvanceHitos from "@/components/AvanceHitos";
+import PanelTraslado from "@/components/escrow/PanelTraslado";
+import { etiquetaCancelacion } from "@/lib/dominio/cancelacion";
+import { tieneEscrowReal } from "@/lib/comision";
+import { HITO_NO_EJECUTADO, noSeEjecutara } from "@/lib/hitos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,8 +28,11 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
     "SELECT c.* FROM campana c JOIN grupo g ON g.id = c.grupo_id WHERE c.id = $1 AND g.usuario_id = $2", [id, u.id],
   )).rows[0];
   if (!c) notFound();
+  // Solo la categoría: la nota de RS es privada.
+  const cancelacion = (await db().query("SELECT categoria FROM cancelacion WHERE campana_id=$1", [id])).rows[0];
+  const portada = await imagenIncrustada(db(), c.portada_id); // la ruta pública no sirve portadas sin publicar
   const ent = (await db().query("SELECT descripcion FROM entregable WHERE campana_id=$1 ORDER BY id", [id])).rows;
-  const hit = (await db().query("SELECT descripcion, monto FROM hito WHERE campana_id=$1 ORDER BY orden", [id])).rows;
+  const hit = (await db().query("SELECT descripcion, monto, estado FROM hito WHERE campana_id=$1 ORDER BY orden", [id])).rows;
   const nec = (await db().query("SELECT descripcion, cantidad, valor_unitario FROM necesidad_especie WHERE campana_id=$1 ORDER BY orden", [id])).rows;
   const hist = (await db().query("SELECT estado_anterior, estado_nuevo, comentario, fecha FROM historial_estado WHERE campana_id=$1 ORDER BY fecha DESC", [id])).rows;
   const obs = c.estado === "rechazada" ? hist.find((h) => h.estado_nuevo === "rechazada" && h.comentario) : null;
@@ -45,6 +53,18 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           <p className="mt-1">Para recibir los fondos, demuestra cada hito: sube la evidencia, firma que está completado y espera la revisión de RS.</p>
         </section>
       )}
+      {cancelacion && (
+        <section className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-950">
+          <p className="font-semibold">Cancelada: {etiquetaCancelacion(cancelacion.categoria)}.</p>
+          <p className="mt-1">Ya no se reciben donaciones ni evidencias y no se liberan más hitos. Si queda saldo sin liberar, está destinado al Fondo de Reciclando Sonrisas. <Link href={`/campanas/${id}/transparencia`} className="underline">Ver traslados y montos</Link></p>
+        </section>
+      )}
+      {c.estado === "cancelada" && (
+        // Consulta la red: con su propio Suspense no frena el resto de la página.
+        <Suspense fallback={<p className="mt-4 text-sm text-slate-600">Consultando el escrow…</p>}>
+          <PanelTraslado campanaId={id} usuario={u} />
+        </Suspense>
+      )}
       {obs && (
         <section className="mt-4 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
           <p className="font-medium">Observaciones de Renova</p>
@@ -53,10 +73,23 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
         </section>
       )}
       <div className="mt-6">
-        <SubirImagen destino={id} actualId={c.portada_id} etiqueta="Portada de la campaña" ayuda="La imagen que verán los donadores en la lista y en la página de la campaña. Se muestra cuando la campaña se publique." />
+        {editable ? (
+          <SubirImagen destino={id} actualId={c.portada_id} actualSrc={portada} etiqueta="Portada de la campaña" ayuda="La imagen que verán los donadores en la lista y en la página de la campaña. Se muestra cuando la campaña se publique." />
+        ) : (
+          <>
+            {portada ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={portada} alt="Portada de la campaña" className="aspect-[16/9] w-full rounded-xl object-cover" />
+            ) : (
+              <p className="text-sm text-slate-600">Esta campaña no tiene portada.</p>
+            )}
+            <p className="mt-2 text-sm text-slate-600">La portada no se puede cambiar después de enviar la campaña a revisión.</p>
+          </>
+        )}
       </div>
       <FormularioCampana
         soloLectura={!editable}
+        notasHitos={hit.map((h) => (noSeEjecutara(c.estado, h.estado) ? HITO_NO_EJECUTADO : null))}
         reenvio={c.estado === "rechazada"}
         inicial={{
           id, titulo: c.titulo, descripcion: c.descripcion ?? "", meta: String(Number(c.meta)), presupuesto: String(Number(c.presupuesto)),
@@ -66,7 +99,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           hitos: hit.length ? hit.map((h) => ({ descripcion: h.descripcion, monto: String(Number(h.monto)) })) : [{ descripcion: "", monto: "" }],
         }}
       />
-      {avance.length > 0 && <AvanceHitos hitos={avance} rol="grupo" hrefEvidencias={`/grupo/campanas/${id}/evidencias`} />}
+      {avance.length > 0 && <AvanceHitos hitos={avance} rol="grupo" hrefEvidencias={`/grupo/campanas/${id}/evidencias`} conComision={tieneEscrowReal(c.escrow_id)} />}
       <section className="mt-10">
         <h2 className="text-lg font-semibold">Historial</h2>
         <ul className="mt-2 space-y-1 text-sm text-slate-600">

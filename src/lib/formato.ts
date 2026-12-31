@@ -6,3 +6,13 @@ export const aUsdc = (cop: number | string, tasa: number | string | null | undef
   const t = Number(tasa);
   return Number.isFinite(t) && t > 0 ? usdc(Number(cop) / t) : null;
 };
+/** "X COP (≈ Y USDC)" con la tasa congelada; solo COP si no hay tasa. */
+export const copConUsdc = (cop: number | string, tasa: number | string | null | undefined) => {
+  const u = aUsdc(cop, tasa);
+  return u ? `${pesos(cop)} (≈ ${u})` : pesos(cop);
+};
+/** "X USDC (≈ Y COP)" con la tasa congelada; solo USDC si no hay tasa. */
+export const usdcConCop = (n: number, tasa: number | string | null | undefined) => {
+  const t = Number(tasa);
+  return Number.isFinite(t) && t > 0 ? `${usdc(n)} (≈ ${pesos(n * t)})` : usdc(n);
+};

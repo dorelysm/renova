@@ -1,9 +1,10 @@
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { grupoPorId, registrarEmision, registrarReemision } from "@/lib/dominio/habilitacion";
+import { ErrorHabilitacion, grupoPorId, registrarEmision, registrarReemision } from "@/lib/dominio/habilitacion";
 import { validarXdrFirmado } from "@/lib/dominio/habilitacion-stellar";
-import { enviarTransaccion, getIssuer } from "@/lib/stellar/sello";
+import { ErrorSello, enviarTransaccion, getIssuer } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 export async function POST(req: Request) {
   await connection();
@@ -21,15 +22,21 @@ export async function POST(req: Request) {
     }
     validarXdrFirmado(body?.xdr, "emision", { fuente: u.wallet, issuer, grupoWallet: g.wallet });
     const r = await enviarTransaccion(body.xdr);
-    const client = await db().connect();
     try {
-      if (reemitir) await registrarReemision(client, { grupoId: g.id, reemitidoPor: u.id, emisor: issuer, txHash: r.hash });
-      else await registrarEmision(client, { grupoId: g.id, aprobadoPor: u.id, emisor: issuer, txHash: r.hash });
-    } finally {
-      client.release();
+      const client = await db().connect();
+      try {
+        if (reemitir) await registrarReemision(client, { grupoId: g.id, reemitidoPor: u.id, emisor: issuer, txHash: r.hash });
+        else await registrarEmision(client, { grupoId: g.id, aprobadoPor: u.id, emisor: issuer, txHash: r.hash });
+      } finally {
+        client.release();
+      }
+    } catch (e) {
+      // La red ya la aceptó: hay que decirlo y dar el hash.
+      const motivo = mensajeSeguro("habilitacion/emision/confirmar", e, "Error al guardar.", ErrorHabilitacion);
+      return Response.json({ error: `La transacción se envió a la red (hash ${r.hash}), pero no se pudo registrar en Renova. ${motivo}`, hash: r.hash }, { status: 500 });
     }
     return Response.json({ ok: true, hash: r.hash });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Error al emitir el sello." }, { status: 400 });
+    return Response.json({ error: mensajeSeguro("habilitacion/emision/confirmar", e, "Error al emitir el sello.", ErrorSello, ErrorHabilitacion) }, { status: 400 });
   }
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { listarCampanasPublicas, montoFondeado, type Ejecutor } from "@/lib/dominio/campanas";
-import { pesos } from "@/lib/formato";
+import { copConUsdc, pesos } from "@/lib/formato";
 import { necesidadesDeCampana, resumenMeta } from "@/lib/dominio/necesidades";
 import Cargando from "@/components/Cargando";
 import Portada from "@/components/Portada";
@@ -37,13 +37,13 @@ async function Contenido() {
                 <Etiquetas linea={c.linea_tematica} ods={c.ods} />
                 <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                   <dt className="text-slate-600">Meta (personas o unidades)</dt><dd>{Number(c.meta).toLocaleString("es-CO")}</dd>
-                  <dt className="text-slate-600">Presupuesto</dt><dd>{pesos(c.presupuesto)}</dd>
+                  <dt className="text-slate-600">Presupuesto</dt><dd>{copConUsdc(c.presupuesto, c.tasa_cop_usdc)}</dd>
                   {c.plazo_financiacion && <><dt className="text-slate-600">Plazo</dt><dd>{new Date(c.plazo_financiacion).toLocaleDateString("es-CO")}</dd></>}
                 </dl>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} />
                 </div>
-                <p className="mt-1 text-sm text-slate-600">{pesos(m.cubierto)} de {pesos(m.metaTotal)} ({pct}%){m.especieMeta > 0 ? " · incluye especie" : ""}</p>
+                <p className="mt-1 text-sm text-slate-600">{m.especieMeta > 0 ? `${pesos(m.cubierto)} de ${pesos(m.metaTotal)}` : `${copConUsdc(m.cubierto, c.tasa_cop_usdc)} de ${copConUsdc(m.metaTotal, c.tasa_cop_usdc)}`} ({pct}%){m.especieMeta > 0 ? " · incluye especie" : ""}</p>
                 </div>
               </Link>
             </li>

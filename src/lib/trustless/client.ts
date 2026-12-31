@@ -4,11 +4,14 @@ import type {
   ApproveMilestoneInput,
   ChangeMilestoneStatusInput,
   DeployMultiReleaseInput,
+  DisputeMilestoneInput,
   EscrowInfo,
   FundEscrowInput,
   ReleaseMilestoneInput,
+  ResolveDisputeInput,
   SendTransactionResult,
   UnsignedTx,
+  WithdrawInput,
 } from "./types";
 
 /** Mensaje genérico para el cliente: el detalle del proveedor solo se registra en el servidor. */
@@ -118,6 +121,27 @@ export function releaseMilestoneFunds(input: ReleaseMilestoneInput) {
     ...input,
     milestoneIndex: idx(input.milestoneIndex),
   });
+}
+
+/** Abre la disputa de un hito. Firma: `signer` (no puede ser el disputeResolver). */
+export function disputeMilestone(input: DisputeMilestoneInput) {
+  return unsigned("/escrow/multi-release/dispute-milestone", {
+    ...input,
+    milestoneIndex: idx(input.milestoneIndex),
+  });
+}
+
+/** Resuelve un hito en disputa. Firma: disputeResolver (RS). */
+export function resolveMilestoneDispute(input: ResolveDisputeInput) {
+  return unsigned("/escrow/multi-release/resolve-milestone-dispute", {
+    ...input,
+    milestoneIndex: idx(input.milestoneIndex),
+  });
+}
+
+/** Retira el sobrante (todos los hitos liberados o resueltos). Firma: disputeResolver (RS). */
+export function withdrawRemainingFunds(input: WithdrawInput) {
+  return unsigned("/escrow/multi-release/withdraw-remaining-funds", input);
 }
 
 /** Envía a la red el XDR ya firmado por la wallet del usuario. */

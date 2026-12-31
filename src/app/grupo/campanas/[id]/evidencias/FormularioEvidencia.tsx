@@ -3,6 +3,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAvisoCambios } from "@/lib/useAvisoCambios";
 
+// El servidor vuelve a validar el tamaño.
+const MAX_BYTES = 5 * 1024 * 1024;
+
 export default function FormularioEvidencia({ hitoId }: { hitoId: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -17,6 +20,8 @@ export default function FormularioEvidencia({ hitoId }: { hitoId: string }) {
     const datos = new FormData(form);
     datos.set("hitoId", hitoId);
     datos.set("privacidad", datos.get("privacidad") ? "true" : "false");
+    const archivo = datos.get("archivo");
+    if (archivo instanceof File && archivo.size > MAX_BYTES) { setError("El archivo supera el máximo de 5 MB."); return; }
     setOcupado(true);
     try {
       const r = await fetch("/api/evidencias/subir", { method: "POST", body: datos });

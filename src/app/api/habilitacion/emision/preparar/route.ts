@@ -3,7 +3,8 @@ import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { grupoPorId, selloDeGrupo } from "@/lib/dominio/habilitacion";
 import { tieneTrustline } from "@/lib/dominio/habilitacion-stellar";
-import { buildEmitirSello, getIssuer, verificarSello } from "@/lib/stellar/sello";
+import { ErrorSello, buildEmitirSello, getIssuer, verificarSello } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 export async function POST(req: Request) {
   await connection();
@@ -29,6 +30,6 @@ export async function POST(req: Request) {
     }
     return Response.json({ xdr: await buildEmitirSello(issuer, g.wallet) });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Error al preparar la emisión." }, { status: 502 });
+    return Response.json({ error: mensajeSeguro("habilitacion/emision/preparar", e, "Error al preparar la emisión.", ErrorSello) }, { status: 502 });
   }
 }

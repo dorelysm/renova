@@ -151,6 +151,33 @@ await check("reconciliar: exitosa confirma, fallida y 404 viejo -> fallido, reci
   const r2 = await reconciliarPendientes(client, async (h) => red[h]);
   eq(r2.confirmados, 0, "idempotente");
 });
+await check("reconciliar: monto_distinto sigue pendiente (aun vencida la reserva) y recibe los datos a verificar", async () => {
+  const c = await campana();
+  await pg.query("UPDATE campana SET escrow_id='CESCROW' WHERE id=$1", [c]);
+  await pg.query("INSERT INTO aporte (campana_id, donador_id, monto_usdc, tx_hash, estado, fecha) VALUES ($1,$2,12.5,'R_DIST','pendiente', now() - interval '20 minutes')", [c, d1.id]);
+  let datos;
+  const logs = []; const original = console.error; console.error = (...a) => logs.push(a.join(" "));
+  let r;
+  try {
+    r = await reconciliarPendientes(client, async (h, d) => { if (h !== "R_DIST") return "desconocido"; datos = d; return "monto_distinto"; });
+  } finally { console.error = original; }
+  eq(r.confirmados, 0, "confirmados"); eq(r.fallidos, 0, "fallidos"); eq(r.errores, 0, "errores");
+  eq(await estAp("R_DIST"), "pendiente", "estado"); eq(await montoFondeado(client, c), 0, "fondeado");
+  eq(Number(datos.monto), 12.5, "monto"); eq(datos.escrowId, "CESCROW", "escrow"); eq(datos.wallet, "GD1", "wallet");
+  if (!logs.some((l) => l.includes("R_DIST"))) throw new Error("no se registró para revisión");
+});
+await check("reservar: previo=false en fila nueva; true solo en pendiente (fresca o vencida); false en fallida y confirmada", async () => {
+  const p = { campanaId: await campana(), donadorId: d1.id, monto: 1, txHash: "PREVIO1", anonimo: false };
+  const reservar = () => reservarAporte(client, p);
+  eq((await reservar()).previo, false, "nueva");
+  eq((await reservar()).previo, true, "pendiente fresca");
+  await pg.query("UPDATE aporte SET fecha = now() - interval '20 minutes' WHERE tx_hash='PREVIO1'");
+  const v = await reservar(); eq(v.previo, true, "pendiente vencida"); eq(v.repetido, false, "vencida se renueva");
+  eq(await marcarAporteFallido(client, "PREVIO1"), true, "marcó");
+  const f = await reservar(); eq(f.previo, false, "fallida"); eq(f.estado, "pendiente", "vuelve a pendiente");
+  await confirmarAporte(client, "PREVIO1");
+  eq((await reservar()).previo, false, "confirmada");
+});
 await check("registrarAceptacionFondo inserta una sola fila de auditoría por aporte", async () => {
   const ap = await reservarAporte(client, { campanaId: await campana(), donadorId: d1.id, monto: 1, txHash: "ACEPTA1", anonimo: false });
   eq(await registrarAceptacionFondo(client, ap.id, ud.id), true, "primera");

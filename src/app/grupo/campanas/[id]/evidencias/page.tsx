@@ -8,11 +8,13 @@ import { ESTADOS_CAMPANA_EVIDENCIA } from "@/lib/dominio/evidencias";
 import { avanceDeCampana, textoParaGrupo } from "@/lib/dominio/ejecucion";
 import { urlLectura } from "@/lib/storage";
 import { urlTx } from "@/lib/explorer";
+import EnlaceExplorer from "@/components/EnlaceExplorer";
 import { Badge, cop } from "../../comun";
 import CompletarHito from "@/components/escrow/CompletarHito";
 import FormularioEvidencia from "./FormularioEvidencia";
 import Cargando from "@/components/Cargando";
 import { EtapasHito } from "@/components/AvanceHitos";
+import { etiquetaHito } from "@/lib/hitos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESTADO_HITO: Record<string, string> = { pendiente: "Pendiente", evidencia_enviada: "Evidencia en revisión", aprobado: "Aprobado", liberado: "Liberado" };
@@ -46,7 +48,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
       <Link href={`/grupo/campanas/${id}`} className="text-sm text-emerald-700 hover:underline">← Volver a la campaña</Link>
       <div className="mt-2 flex items-center gap-3"><h1 className="text-3xl font-bold">Evidencias: {c.titulo}</h1><Badge estado={c.estado} /></div>
-      {!habilitada && <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">Podrás subir evidencias cuando la campaña esté aprobada.</p>}
+      {!habilitada && <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">{c.estado === "cancelada" ? "La campaña está cancelada: ya no recibe evidencias." : "Podrás subir evidencias cuando la campaña esté aprobada."}</p>}
       <ul className="mt-6 space-y-6">
         {hitos.map((h) => {
           const lista = evs.filter((e) => e.hito_id === h.id);
@@ -56,9 +58,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
             <li key={h.id} className="rounded-xl border border-slate-200 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div><p className="font-semibold">Hito {h.orden}: {h.descripcion}</p><p className="text-sm text-slate-500">{cop(h.monto)}</p></div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{ESTADO_HITO[h.estado] ?? h.estado}</span>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{etiquetaHito(c.estado, h.estado, ESTADO_HITO)}</span>
               </div>
-              {av && (
+              {av && c.estado !== "cancelada" && (
                 <>
                   <EtapasHito etapa={av.etapa} />
                   <p className={`mt-3 text-sm ${av.turno === "grupo" ? "font-medium text-amber-900" : "text-slate-600"}`}>{textoParaGrupo(av)}</p>
@@ -92,7 +94,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
               {puedeSubir && <FormularioEvidencia hitoId={h.id} />}
               {escrowActivo && (h.estado === "evidencia_enviada" || h.estado === "aprobado") && lista.length > 0 && !completados.has(h.id) && <CompletarHito hitoId={h.id} />}
               {completados.has(h.id) && h.estado !== "liberado" && <p className="mt-3 text-xs text-slate-500">Hito marcado como completado en el escrow.</p>}
-              {h.estado === "liberado" && av?.releaseTx && <p className="mt-3 text-xs text-slate-500">Fondos liberados a tu wallet. <a href={urlTx(av.releaseTx)} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">Ver la transacción</a></p>}
+              {h.estado === "liberado" && av?.releaseTx && <p className="mt-3 text-xs text-slate-500">Fondos liberados a tu wallet. <EnlaceExplorer valor={av.releaseTx} href={urlTx(av.releaseTx)} className="text-emerald-700 hover:underline">Ver la transacción</EnlaceExplorer></p>}
             </li>
           );
         })}

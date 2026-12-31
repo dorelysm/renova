@@ -2,6 +2,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { migrate, seed } from "./lib/db.mjs";
 import { aUsdc, atribuirHito, proyectosDelDonador, detalleDelDonador, aportesEnProceso } from "../src/lib/dominio/aportes.ts";
 import { usdcACop, textoCop } from "../src/lib/cop.ts";
+import { copConUsdc, usdcConCop } from "../src/lib/formato.ts";
+import { metaUsdc } from "../src/lib/dominio/donaciones.ts";
 
 const db = new PGlite();
 const client = {
@@ -220,6 +222,38 @@ await check("aportesEnProceso: pendientes y fallidos recientes, solo los propios
   eq(r.filter((x) => x.estado === "fallido")[0].monto, 30, "fallido");
   eq(r.every((x) => x.campana === "Con estados"), true, "campaña");
   eq((await aportesEnProceso(client, E.u)).length, 1, "H solo ve el suyo");
+});
+
+await check("monto a recaudar: suma de hitos (no meta ni presupuesto), igual que metaUsdc; sin tasa en COP", async () => {
+  const D = await donador("Donante I");
+  for (const tasa of [3000, null]) {
+    const c = await campana(`Hitos ${tasa}`, tasa);
+    await db.query("UPDATE campana SET meta = 30, presupuesto = 900000 WHERE id = $1", [c.id]);
+    await aporte(c.id, D.d, 10);
+    const esperado = tasa ? await metaUsdc(client, c.id) : 1000000;
+    cerca((await detalleDelDonador(client, D.u, c.id)).meta, esperado, `detalle ${tasa}`);
+    cerca((await proyectosDelDonador(client, D.u)).find((p) => p.id === c.id).meta, esperado, `listado ${tasa}`);
+  }
+});
+await check("monto a recaudar: sin hitos usa el presupuesto, con y sin tasa", async () => {
+  const D = await donador("Donante J");
+  for (const [tasa, esperado] of [[4000, 225], [null, 900000]]) {
+    const c = await campana(`Sin hitos ${tasa}`, tasa);
+    await db.query("DELETE FROM hito WHERE campana_id = $1", [c.id]);
+    await db.query("UPDATE campana SET meta = 30, presupuesto = 900000 WHERE id = $1", [c.id]);
+    await aporte(c.id, D.d, 10);
+    cerca((await detalleDelDonador(client, D.u, c.id)).meta, esperado, `detalle ${tasa}`);
+    cerca((await proyectosDelDonador(client, D.u)).find((p) => p.id === c.id).meta, esperado, `listado ${tasa}`);
+  }
+});
+await check("copConUsdc/usdcConCop: dos monedas con tasa, una sola sin tasa válida", async () => {
+  eq(copConUsdc(1000000, 4000), "1.000.000 COP (≈ 250 USDC)", "COP con tasa");
+  eq(copConUsdc("1000000", "4000"), "1.000.000 COP (≈ 250 USDC)", "textos de la BD");
+  eq(usdcConCop(250, 4000), "250 USDC (≈ 1.000.000 COP)", "USDC con tasa");
+  for (const t of [null, undefined, 0, -1, "x"]) {
+    eq(copConUsdc(1000000, t), "1.000.000 COP", `COP tasa ${t}`);
+    eq(usdcConCop(250, t), "250 USDC", `USDC tasa ${t}`);
+  }
 });
 
 let fallos = 0;

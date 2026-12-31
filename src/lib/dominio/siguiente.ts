@@ -20,8 +20,11 @@ export function pasosDeDonador(confirmados: number, enProceso: { estado: string;
   return pasos;
 }
 
-/** Próximos pasos de un grupo, del más urgente al menos. Lista vacía = todo al día. */
-export async function pasosDeGrupo(ex: Consulta, usuarioId: string): Promise<Paso[]> {
+/**
+ * Próximos pasos de un grupo, del más urgente al menos. Lista vacía = todo al día.
+ * `faltaDisputa` (consulta la red) dice si una campaña cancelada espera que el grupo firme la disputa.
+ */
+export async function pasosDeGrupo(ex: Consulta, usuarioId: string, faltaDisputa?: (campanaId: string) => Promise<boolean>): Promise<Paso[]> {
   const g = (await ex.query("SELECT id, estado_habilitacion FROM grupo WHERE usuario_id = $1", [usuarioId])).rows[0];
   if (!g) return [];
   const pasos: Paso[] = [];
@@ -47,7 +50,7 @@ export async function pasosDeGrupo(ex: Consulta, usuarioId: string): Promise<Pas
   if (!sello) pasos.push({ texto: "Activa tu Sello Renova", href: "/grupo/sello" });
 
   const camps = (await ex.query(
-    `SELECT c.id, c.titulo, c.estado
+    `SELECT c.id, c.titulo, c.estado, c.escrow_id
        FROM campana c WHERE c.grupo_id = $1 ORDER BY c.titulo`, [g.id],
   )).rows;
   // Hitos de las campañas en ejecución que esperan algo (#106). `rechazo` y `completado` salen de evidencia y auditoría.
@@ -62,7 +65,9 @@ export async function pasosDeGrupo(ex: Consulta, usuarioId: string): Promise<Pas
   for (const c of camps) {
     if (c.estado === "rechazada") pasos.push({ texto: `Corrige y reenvía «${c.titulo}»: RS la devolvió`, href: `/grupo/campanas/${c.id}` });
     else if (c.estado === "borrador") pasos.push({ texto: `Termina y envía a revisión «${c.titulo}»`, href: `/grupo/campanas/${c.id}` });
-    else if (c.estado === "en_ejecucion") {
+    else if (c.estado === "cancelada" && faltaDisputa && c.escrow_id && !String(c.escrow_id).startsWith("SIMULADO-") && (await faltaDisputa(c.id))) {
+      pasos.push({ texto: `Firmar disputa de «${c.titulo}»: la campaña fue cancelada`, href: `/grupo/campanas/${c.id}` });
+    } else if (c.estado === "en_ejecucion") {
       const href = `/grupo/campanas/${c.id}/evidencias`;
       const mios = hitosEj.filter((h) => h.campana_id === c.id);
       for (const h of mios.filter((x) => x.estado !== "pendiente" && !x.completado)) {

@@ -24,18 +24,27 @@ Ningún dato personal va a la blockchain: solo direcciones de wallet, montos, ha
 
 **Quién usa qué.** *Grupo beneficiario:* se forma, activa su sello, crea campañas, sube evidencias y arma su perfil. *Reciclando Sonrisas:* marca cursos, aprueba grupos y campañas, revisa evidencias, libera fondos y emite certificados. *Donador:* dona y ve en qué se usó su aporte. *Administrador:* gestiona usuarios y parámetros. *Público:* ve campañas, perfiles, transparencia y verifica sellos sin cuenta.
 
+## Cómo llega tu donación
+
+1. Tú, donante verificado, eliges cuánto USDC aportar.
+2. Renova prepara la transacción y tú la firmas en tu wallet. Renova nunca ve tu clave. Si entraste con Google o correo, la wallet la crea Pollar, que guarda su clave y puede firmar con ella en tu nombre.
+3. El dinero queda en un contrato de garantía (escrow) de esa campaña en Stellar. No pasa al grupo de una vez: se libera por partes y solo la fundación puede liberarlo.
+4. El grupo sube la evidencia de un hito y firma que está completado; la fundación la revisa, la aprueba y libera solo esa parte (menos una pequeña comisión del servicio de escrow).
+
+Los montos en pesos (COP) son una referencia calculada con la tasa congelada de la campaña; las donaciones se hacen en USDC de testnet.
+
 ## Lo que nos diferencia
 
 - **Dinero retenido, no prometido.** Los aportes viven en un escrow multi-release de Trustless Work: un release por hito, y ninguno sale sin evidencia aprobada.
 - **Sello Renova verificable en la cadena.** `/verificar` consulta la red Stellar, no nuestra base de datos. Si RS lo revoca, deja de valer.
 - **Privacidad por diseño.** En la cadena solo hay wallets, montos, hashes y el sello. Hay una revisión de privacidad documentada y una prueba automática que la repite (`npm run test:privacidad`).
-- **Sin contraseñas ni claves en el servidor.** El acceso se hace firmando un desafío con la wallet; la plataforma nunca ve claves privadas.
+- **Sin contraseñas ni claves en el servidor.** El acceso se hace firmando un desafío con la wallet; la plataforma nunca ve claves privadas. Opcionalmente (solo testnet, `POLLAR_PUBLISHABLE_KEY`), los donantes pueden entrar con Google o correo: Pollar recibe el correo, crea la wallet, custodia su clave y puede firmar con ella en nombre del donante.
 - **Transparencia pública por campaña:** recibido, liberado y pendiente, con enlace a cada transacción en el explorador.
 - **Auditar en la red:** un botón en la transparencia de cada campaña lee Stellar testnet en vivo y compara cada aporte, cada liberación y el saldo del escrow con lo que muestra la plataforma (`npm run test:auditoria`).
 - **Certificados de donación en PDF** con el hash de la transacción.
 - **Donaciones en especie con custodia** y un ancla on-chain opcional que no contiene datos personales.
 - **Necesidades en especie por campaña:** el grupo declara qué espera recibir en especie (cantidad y valor unitario); cada donación en especie responde a una necesidad y, cuando RS la valida, se descuenta de lo que falta. La meta total suma dinero y especie; el escrow solo maneja el dinero.
-- **Fondo de RS:** lo que no se libera de una campaña cancelada o vencida pasa a un fondo para financiar otras campañas, y el donador lo sabe antes de aportar.
+- **Fondo de RS (en desarrollo):** hoy, antes de aportar, se advierte al donador que lo no liberado de una campaña que no llega a su meta o se detiene queda retenido en el escrow; él debe aceptarlo y la aceptación queda en la auditoría. Renova aún no puede cancelar campañas, devolver ni mover esos fondos; el traslado a un fondo para otras campañas es un plan de la fundación.
 - **Tasa COP/USDC congelada** al aprobar la campaña, para que las metas en pesos y los aportes en USDC no se muevan en medio del proceso.
 - **Perfiles públicos con imágenes**, para que los grupos tengan alcance y los donadores conozcan a quién apoyan.
 - **Demo reproducible:** datos de demo simulados y claramente marcados (`SIMULADO-`) para ver el sistema "andando" sin esperar a la testnet.
@@ -76,7 +85,7 @@ El Sello Renova es el activo RENOVA en Stellar testnet. La verificación públic
 
 - **Primero el SRS.** Escribimos la [especificación de requisitos](docs/SRS.md) con requisitos numerados (RF y RNF), casos de uso y decisiones por confirmar con la fundación.
 - **Un issue por requisito, un PR por cambio.** Nada se sube directo a `main`: cada cambio va en una rama con su pull request y se revisa antes de mezclarse. Railway despliega `main` automáticamente.
-- **Pruebas automáticas** (`npm run test:<área>`, 26 áreas): reglas de negocio, autenticación, seguridad, escrow, evidencias, liberación, privacidad y más. Corren sobre una base PostgreSQL en memoria (PGlite) y no tocan la testnet, salvo `test:ancla:testnet`.
+- **Pruebas automáticas** (`npm test` las ejecuta todas; `npm run test:<área>`, una): reglas de negocio, autenticación, seguridad, escrow, evidencias, liberación, privacidad y más. Corren sobre una base PostgreSQL en memoria (PGlite) y no tocan la testnet, salvo `test:stellar`, `test:habilitacion:stellar` y `test:ancla:testnet`, que `npm test` omite.
 - **Privacidad revisada y repetible.** La revisión de lo que se escribe en la cadena está documentada y se puede volver a ejecutar.
 - **Probado de punta a punta en testnet:** aprobar una campaña crea el escrow, se dona, se sube evidencia y se libera por hito.
 - **Apoyo de IA.** Parte del código se escribió con asistencia de Claude Code; los commits lo indican.
@@ -88,7 +97,7 @@ El Sello Renova es el activo RENOVA en Stellar testnet. La verificación públic
 | Aplicación | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | Datos | PostgreSQL (`pg`), migraciones SQL propias, Railway Bucket (S3) para las evidencias |
 | Blockchain | Stellar testnet, `@stellar/stellar-sdk`, [Trustless Work](https://docs.trustlesswork.com) (escrow multi-release) |
-| Wallets | Stellar Wallets Kit: Freighter, xBull, Albedo, LOBSTR y otras |
+| Wallets | Stellar Wallets Kit: Freighter, xBull, Albedo, LOBSTR y otras. Opcional para donantes: Pollar (Google o correo; Pollar custodia la clave y puede firmar en nombre del donante) |
 | Autenticación | Desafío firmado con la wallet y sesión con JWT (`jose`) |
 | Pruebas | Scripts en Node con PGlite (PostgreSQL en memoria) |
 | Despliegue | Railway: servicio web desde `main`, PostgreSQL y Bucket |
@@ -107,6 +116,10 @@ Pendiente: probar a mano el ancla on-chain con la wallet real de RS (#56), la fi
 
 Railway (proyecto `renova`): servicio web desde `main`, PostgreSQL y Railway Bucket. Demo en https://web-production-cd55dd7d.up.railway.app (salud: `/api/health`). Variables de entorno en `.env.example`.
 
+**TLS con la base de datos.** Con un host privado (`*.railway.internal`, local o un nombre sin punto, como `db` en Docker) no hay que hacer nada. Con un host público la conexión es TLS y se verifica el certificado. El Postgres de Railway usa su propia CA, así que su URL pública necesita `DATABASE_CA_CERT` con el contenido de `/var/lib/postgresql/data/certs/root.crt`; antes de usarlo, comprueba que su huella SHA-256 coincide con la que aparece en el log de arranque de la base.
+
+El límite de intentos por IP identifica al visitante con `X-Real-IP` solo en Railway; en cualquier otro entorno todos los visitantes comparten un contador por ruta. Después de desplegar, comprueba que Railway sobrescribe un `X-Real-IP` enviado por el cliente.
+
 ### Wallets y roles
 
 - `SEED_ADMIN_WALLET`: wallet del administrador (también actúa como RS si coincide con `SEED_RS_WALLET`). Al cambiarla, el seed crea el nuevo admin; el anterior sigue existiendo en la base.
@@ -122,6 +135,8 @@ npm install
 cp .env.example .env   # completar valores
 npm run dev
 ```
+
+`npm test` ejecuta todas las pruebas salvo las de testnet.
 
 Pruebas: `npm run test:<área>` (por ejemplo `test:campanas`, `test:imagenes`, `test:privacidad`). Usan una base en memoria y no tocan testnet, salvo `test:ancla:testnet`.
 
@@ -196,9 +211,9 @@ Revisión del 19-dic-2026, actualizada el 20-dic-2026 (perfiles públicos e imá
 | 4 | Memos: ninguna transacción Stellar escribe memos | Cumple |
 | 5 | Operaciones Stellar usadas: `setOptions`, `changeTrust`, `setTrustLineFlags`, `payment`, `clawback` (sello) y `manageData` (desafío de login, que se firma pero nunca se envía a la red, y ancla de donaciones en especie, fila 10) | Cumple |
 | 6 | Nombre del activo del sello: `RENOVA` (sin datos de beneficiarios ni de menores) | Cumple |
-| 7 | Datos de donadores y beneficiarios: nombres, contactos y responsables viven solo en PostgreSQL y las páginas públicas no los muestran. El perfil público del grupo solo muestra lo que el propio grupo publica (nombre de la organización, foto, motivo y actividades) | Cumple (`test:perfil` verifica que no salen contacto ni responsable) |
+| 7 | Datos de donadores y beneficiarios: nombres, contactos y responsables viven solo en PostgreSQL y las páginas públicas no los muestran. Excepción: si un donante entra con Google o correo, Pollar (un tercero) recibe su correo y los datos básicos de su cuenta. El perfil público del grupo solo muestra lo que el propio grupo publica (nombre de la organización, foto, motivo y actividades) | Cumple (`test:perfil` verifica que no salen contacto ni responsable) |
 | 8 | Evidencias con menores: se publican solo evidencias aprobadas por RS y con la confirmación de privacidad; `archivo_key` nunca se expone | Cumple (el control de rostros lo hace la revisión de RS) |
-| 9 | Secretos: sin `.env` versionados, `.env.example` sin valores, sin semillas secretas Stellar ni llaves de API en los archivos versionados; la plataforma nunca guarda claves privadas (firma en la wallet del usuario) | Cumple |
+| 9 | Secretos: sin `.env` versionados, `.env.example` sin valores, sin semillas secretas Stellar ni llaves de API en los archivos versionados; la plataforma nunca guarda claves privadas (firma en la wallet del usuario o, si entró con Google o correo, en Pollar, que custodia esa clave y puede firmar con ella) | Cumple |
 | 10 | Ancla de donaciones en especie (RF-55): una operación `manageData` firmada por RS con nombre `renova:esp:<id corto>:<val\|ent>:<AAAAMMDDThhmmZ>:<código DANE>` y como valor un hash SHA-256 de 32 bytes. El servidor rechaza cualquier otro nombre, valor, memo u operación. El hash resume solo datos públicos de la donación (sin donador, detalle del lugar, notas ni archivos). No mueve dinero | Cumple (cubierto por `test:ancla`, `test:especie` y `test:privacidad`; falta la prueba real con `test:ancla:testnet`) |
 | 11 | Imágenes de perfil y portadas (#73): se guardan en PostgreSQL, nunca en la cadena ni en el bucket de evidencias. Solo JPG, PNG o WebP detectados por sus bytes, máx. 1,5 MB. Quien sube confirma que tiene autorización para publicarlas; se sirven solo si son la foto de un grupo activo o la portada de una campaña visible | Cumple (`test:imagenes`). No hay revisión previa de RS ni botón para retirar una imagen: ver limitación (e) |
 

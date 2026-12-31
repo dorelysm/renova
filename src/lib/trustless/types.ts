@@ -60,6 +60,31 @@ export interface ReleaseMilestoneInput {
   releaseSigner: string;
 }
 
+export interface DisputeMilestoneInput {
+  contractId: string;
+  milestoneIndex: number | string;
+  signer: string;
+}
+
+export interface Distribucion {
+  address: string;
+  /** Monto en unidades del token. */
+  amount: number;
+}
+
+export interface ResolveDisputeInput {
+  contractId: string;
+  milestoneIndex: number | string;
+  disputeResolver: string;
+  distributions: Distribucion[];
+}
+
+export interface WithdrawInput {
+  contractId: string;
+  disputeResolver: string;
+  distributions: Distribucion[];
+}
+
 /** Resultado de operaciones sin firmar: el usuario firma este XDR en su wallet. */
 export interface UnsignedTx {
   xdr: string;

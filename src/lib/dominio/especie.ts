@@ -140,7 +140,7 @@ export async function registrarDonacionEspecie(ex: Ejecutor, usuarioId: string, 
     const d = (await c.query("SELECT id, estado_verificacion FROM donador WHERE usuario_id = $1", [usuarioId])).rows[0];
     if (!d) throw new ErrorEspecie("Solo un donador puede registrar una donación en especie.");
     if (d.estado_verificacion !== "verificado") throw new ErrorEspecie("Tu verificación como donador debe estar aprobada por RS.");
-    const camp = (await c.query("SELECT estado FROM campana WHERE id = $1", [r.campanaId])).rows[0];
+    const camp = (await c.query("SELECT estado FROM campana WHERE id = $1 FOR SHARE", [r.campanaId])).rows[0];
     if (!camp) throw new ErrorEspecie("La campaña no existe.");
     if (!ESTADOS_CAMPANA_ESPECIE.includes(String(camp.estado))) throw new ErrorEspecie("La campaña no recibe donaciones en este momento.");
     if (r.entregableId) {
@@ -321,17 +321,18 @@ export async function donacionesDelDonador(ex: Consulta, usuarioId: string): Pro
 export type MovimientoDetallado = MovimientoCustodia & { detalle: string | null };
 
 /**
- * Línea de tiempo de custodia. El detalle privado (sede, dirección) solo se incluye con `conDetalle`
- * (grupo, RS y donador dueño); la vista pública nunca debe pedirlo.
+ * Línea de tiempo de custodia. El detalle privado (sede, dirección) se incluye completo con `conDetalle`
+ * (grupo y RS); con `detalleDe` (id de usuario) solo en los movimientos que ese usuario escribió (donador).
+ * La vista pública nunca debe pedir ninguno de los dos.
  */
-export async function movimientos(ex: Consulta, donacionId: string, opciones: { conDetalle?: boolean } = {}): Promise<MovimientoDetallado[]> {
+export async function movimientos(ex: Consulta, donacionId: string, opciones: { conDetalle?: boolean; detalleDe?: string } = {}): Promise<MovimientoDetallado[]> {
   const r = await ex.query(
     "SELECT estado, zona, nota, evidencia_sha256, usuario_id, fecha, detalle_privado FROM movimiento_custodia WHERE donacion_id = $1 ORDER BY fecha, id", [donacionId],
   );
   return r.rows.map((m) => ({
     estado: String(m.estado) as EstadoEspecie, zona: (m.zona as string | null) ?? null, nota: (m.nota as string | null) ?? null,
     evidenciaSha256: (m.evidencia_sha256 as string | null) ?? null, usuarioId: (m.usuario_id as string | null) ?? null, fecha: m.fecha as Date,
-    detalle: opciones.conDetalle ? ((m.detalle_privado as string | null) ?? null) : null,
+    detalle: opciones.conDetalle || (!!opciones.detalleDe && m.usuario_id === opciones.detalleDe) ? ((m.detalle_privado as string | null) ?? null) : null,
   }));
 }
 

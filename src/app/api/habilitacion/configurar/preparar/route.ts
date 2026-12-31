@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
-import { buildConfigurarEmisor, getIssuer } from "@/lib/stellar/sello";
+import { ErrorSello, buildConfigurarEmisor, getIssuer } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 export async function POST() {
   await connection();
@@ -13,6 +14,6 @@ export async function POST() {
     // null = el emisor ya está configurado
     return Response.json({ xdr: await buildConfigurarEmisor(issuer) });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Error al preparar la transacción." }, { status: 502 });
+    return Response.json({ error: mensajeSeguro("habilitacion/configurar/preparar", e, "Error al preparar la transacción.", ErrorSello) }, { status: 502 });
   }
 }

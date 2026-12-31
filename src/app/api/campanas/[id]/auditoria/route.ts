@@ -29,10 +29,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const entrada: EntradaAuditoria = {
     escrowId: t.escrowId, moneda: t.moneda, recibido: t.recibido, liberado: t.liberado,
     aportes: t.aportes.map((a) => ({ monto: a.monto, txHash: a.txHash })),
+    traslados: t.traslados.map((x) => ({ monto: x.monto, txHash: x.txHash })),
     hitos: t.hitos.map((h) => ({ orden: h.orden, estado: h.estado, monto: h.monto, releaseTxHash: h.releaseTxHash })),
   };
   try {
-    const datos = { ...compararAuditoria(entrada, await leerRed(entrada)), consultadoEn: new Date().toISOString() };
+    // La wallet del grupo solo se usa para leer la red: no sale en la respuesta.
+    const grupo = await db().query("SELECT u.wallet FROM campana c JOIN grupo g ON g.id = c.grupo_id JOIN usuario u ON u.id = g.usuario_id WHERE c.id = $1", [id]);
+    const datos = { ...compararAuditoria(entrada, await leerRed(entrada, grupo.rows[0]?.wallet ?? null)), consultadoEn: new Date().toISOString() };
     if (cache.size > 200) cache.clear();
     cache.set(id, { hasta: Date.now() + TTL_MS, datos });
     return Response.json(datos);

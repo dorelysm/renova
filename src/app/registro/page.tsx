@@ -6,8 +6,9 @@ import { leerRegistro } from "@/lib/auth/session";
 
 async function Contenido() {
   // Sin prueba de propiedad de la wallet no se puede registrar.
-  if (!(await leerRegistro())) redirect("/ingresar");
-  return <RegistroForm />;
+  const wallet = await leerRegistro();
+  if (!wallet) redirect("/ingresar");
+  return <RegistroForm wallet={wallet} />;
 }
 
 export default function Page() {

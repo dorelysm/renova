@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { emisorDeSello, selloPublicoPorWallet } from "@/lib/dominio/habilitacion";
-import { esWalletValida, verificarSello, type ResultadoSello } from "@/lib/stellar/sello";
+import { ErrorSello, esWalletValida, verificarSello, type ResultadoSello } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 type SP = Promise<{ wallet?: string | string[] }>;
 
@@ -30,7 +31,7 @@ async function Contenido({ searchParams }: { searchParams: SP }) {
         const emisor = await emisorDeSello(db(), wallet).catch(() => null); // el del sello, no necesariamente el actual
         resultado = await verificarSello(wallet, emisor ?? undefined);
       } catch (e) {
-        error = e instanceof Error ? e.message : "No se pudo verificar el sello.";
+        error = mensajeSeguro("verificar", e, "No se pudo verificar el sello.", ErrorSello);
       }
     }
   }

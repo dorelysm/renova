@@ -63,8 +63,9 @@ async function Contenido() {
                 <Portada titulo={p.titulo} linea={p.linea} />
                 <div className="p-4">
                   <h2 className="font-semibold">{p.titulo}</h2>
+                  {p.cancelada && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">Cancelada</span>}
                   <p className="mt-1 text-sm text-slate-600">
-                    Aportaste <span className="font-medium text-emerald-700">{monto(p.aportado, "USDC")}</span>{cop(p.aportado, p.tasa)} · meta {monto(p.meta, p.moneda)}
+                    Aportaste <span className="font-medium text-emerald-700">{monto(p.aportado, "USDC")}</span>{cop(p.aportado, p.tasa)} · Monto a recaudar: {monto(p.meta, p.moneda)}
                   </p>
                 </div>
               </Link>

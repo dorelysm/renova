@@ -93,8 +93,11 @@ function construir(c: any, hitos: HitoEscrow[], tasa: number): CampanaEscrow {
   };
 }
 
-/** Payload para POST /deployer/multi-release. RS = signer y todos los roles de control. */
-export function armarDeployEscrow(c: CampanaEscrow, rsWallet: string) {
+/**
+ * Payload para POST /deployer/multi-release. RS = signer y todos los roles de control. `disputasWallet` (opcional)
+ * queda como platformAddress y así puede abrir disputas sin la firma del grupo.
+ */
+export function armarDeployEscrow(c: CampanaEscrow, rsWallet: string, disputasWallet?: string | null) {
   const montos = armarHitosEscrow(c.hitos, c.presupuesto, c.tasa);
   // RNF-01 / issue #24: lo que va a la cadena es neutro. El título, la descripción y los hitos son texto libre
   // del grupo (podrían nombrar personas o menores), así que solo viven en la base de datos de la plataforma.
@@ -111,7 +114,7 @@ export function armarDeployEscrow(c: CampanaEscrow, rsWallet: string) {
     roles: {
       approver: rsWallet,
       serviceProvider: c.grupoWallet,
-      platformAddress: rsWallet,
+      platformAddress: disputasWallet || rsWallet,
       releaseSigner: rsWallet,
       disputeResolver: rsWallet,
     },

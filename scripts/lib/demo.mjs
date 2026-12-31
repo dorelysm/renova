@@ -73,7 +73,7 @@ export async function seedDemo(client, { env, warn, rsId }) {
     if (habilitado && ya.length === 0) {
       const { rows: c } = await client.query(
         `INSERT INTO campana (grupo_id, titulo, descripcion, meta, presupuesto, estado, linea_tematica, ods)
-         VALUES ($1, $2, $3, 1000000, 1000000, 'en_revision', 'Economía circular', '{4,11,12}')
+         VALUES ($1, $2, $3, 30, 1000000, 'en_revision', 'Economía circular', '{4,11,12}')
          RETURNING id`,
         [
           grupoId,

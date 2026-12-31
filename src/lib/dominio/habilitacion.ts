@@ -17,6 +17,9 @@ export type GrupoHab = {
   sello_emisor?: string | null;
 };
 
+/** Error con un mensaje escrito para mostrarse al usuario. */
+export class ErrorHabilitacion extends Error {}
+
 const SELECT_GRUPO = `SELECT g.id, g.usuario_id, g.nombre_organizacion, g.estado_habilitacion, g.aprobado_en, u.wallet
   FROM grupo g JOIN usuario u ON u.id = g.usuario_id`;
 
@@ -108,12 +111,12 @@ export async function registrarEmision(
   try {
     const g = await ex.query("SELECT estado_habilitacion FROM grupo WHERE id = $1 FOR UPDATE", [p.grupoId]);
     const estado = g.rows[0]?.estado_habilitacion as string | undefined;
-    if (!estado) throw new Error("El grupo no existe.");
+    if (!estado) throw new ErrorHabilitacion("El grupo no existe.");
     if (estado === "habilitado") {
       await ex.query("COMMIT");
       return { creado: false };
     }
-    if (estado !== "listo") throw new Error("Solo se puede habilitar un grupo en estado 'listo'.");
+    if (estado !== "listo") throw new ErrorHabilitacion("Solo se puede habilitar un grupo en estado 'listo'.");
     await ex.query(
       "UPDATE grupo SET estado_habilitacion = 'habilitado', aprobado_en = now(), aprobado_por = $2 WHERE id = $1",
       [p.grupoId, p.aprobadoPor],
@@ -152,12 +155,12 @@ export async function registrarRevocacion(
   try {
     const g = await ex.query("SELECT estado_habilitacion FROM grupo WHERE id = $1 FOR UPDATE", [p.grupoId]);
     const estado = g.rows[0]?.estado_habilitacion as string | undefined;
-    if (!estado) throw new Error("El grupo no existe.");
+    if (!estado) throw new ErrorHabilitacion("El grupo no existe.");
     if (estado === "revocado") {
       await ex.query("COMMIT");
       return { revocado: false };
     }
-    if (estado !== "habilitado") throw new Error("Solo se puede revocar el sello de un grupo 'habilitado'.");
+    if (estado !== "habilitado") throw new ErrorHabilitacion("Solo se puede revocar el sello de un grupo 'habilitado'.");
     await ex.query("UPDATE grupo SET estado_habilitacion = 'revocado' WHERE id = $1", [p.grupoId]);
     await ex.query("UPDATE sello SET estado = 'revocado', revocacion_tx_hash = $2 WHERE grupo_id = $1", [p.grupoId, p.txHash]);
     await ex.query(
@@ -189,8 +192,8 @@ export async function registrarReemision(
   try {
     const g = await ex.query("SELECT estado_habilitacion FROM grupo WHERE id = $1 FOR UPDATE", [p.grupoId]);
     const estado = g.rows[0]?.estado_habilitacion as string | undefined;
-    if (!estado) throw new Error("El grupo no existe.");
-    if (estado !== "habilitado") throw new Error("Solo se puede reemitir el sello de un grupo 'habilitado'.");
+    if (!estado) throw new ErrorHabilitacion("El grupo no existe.");
+    if (estado !== "habilitado") throw new ErrorHabilitacion("Solo se puede reemitir el sello de un grupo 'habilitado'.");
     const s = (await ex.query("SELECT emisor, tx_hash FROM sello WHERE grupo_id = $1", [p.grupoId])).rows[0];
     if (s && s.emisor === p.emisor && s.tx_hash === p.txHash) {
       await ex.query("COMMIT");

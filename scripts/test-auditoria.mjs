@@ -1,5 +1,6 @@
 // "Auditar en la red" (#95): comparación entre la base y lo leído de Stellar (sin red).
-import { compararAuditoria, hashesAConsultar } from "../src/lib/dominio/auditoria.ts";
+import { compararAuditoria, hashesAConsultar, sumarEfectos, USDC_CODIGO, USDC_EMISOR } from "../src/lib/dominio/auditoria.ts";
+import { estimarComision, tieneEscrowReal, usdcExacto } from "../src/lib/comision.ts";
 
 const resultados = [];
 async function check(n, fn) { try { await fn(); resultados.push([true, n]); } catch (e) { resultados.push([false, `${n} -> ${e.message}`]); } }
@@ -53,6 +54,56 @@ await check("hitos en COP no se comparan en USDC", async () => {
 await check("solo se consultan hashes reales y sin repetir", async () => {
   const hs = hashesAConsultar(base({ aportes: [{ monto: 1, txHash: H1 }, { monto: 1, txHash: H1 }, { monto: 1, txHash: "no-es-hash" }] }));
   eq(hs.length, 2, "cantidad");
+});
+
+// Los 4 efectos reales de la liberación 237515b1… en testnet (montos como texto, como los da Horizon).
+const ESCROW_REAL = "CBI5I5B6L2NBZ5OIO4IKXTWNVWORK5M55VPC2DCAXX2G5SUO5GJYO5F3";
+const RS = "GATMWFSVBMAATLCYEIRMKRZ4BVATAQOCAYWP5MTV3CJ2FFWOXIUTW3A2";
+const GRUPO = "GA65M3O2BTOUJFBYEEHTEWOVTMZTIPFUE7BNXBWDO5J53E27NVOOIQVE";
+const usdcEf = (type, account, amount, extra = {}) => ({ type, account, amount, asset_code: USDC_CODIGO, asset_issuer: USDC_EMISOR, ...extra });
+const EFECTOS = [
+  usdcEf("contract_debited", RS, "0.0600000", { contract: ESCROW_REAL }),
+  usdcEf("account_credited", "GA6KH5VWPCHBOEF63X57SPX6T4H366YFFKKGCVDBTXT2N7JVL6PJCK7G", "0.0600000"),
+  usdcEf("contract_debited", RS, "19.9400000", { contract: ESCROW_REAL }),
+  usdcEf("account_credited", GRUPO, "19.9400000"),
+];
+const liberacion = (efectos, o = {}, wallet = GRUPO) => {
+  const e = base({ aportes: [], liberado: 20, hitos: [{ orden: 1, estado: "liberado", monto: 20, releaseTxHash: H3 }], ...o });
+  return compararAuditoria(e, { txs: { [H3]: { exitosa: true, ...sumarEfectos(efectos, ESCROW_REAL, wallet) } }, saldoEscrow: null });
+};
+const sinNeto = (a) => { const f = porConcepto(a, "Liberación"); eq(f.recibioGrupo, undefined, "recibió"); eq(f.comision, undefined, "comisión"); };
+
+await check("liberación real: 20 = 19,94 al grupo + 0,06 de comisión, sin exponer la wallet", async () => {
+  const a = liberacion(EFECTOS);
+  const f = porConcepto(a, "Liberación");
+  eq(f.estado, "coincide", "estado"); eq(f.recibioGrupo, 19.94, "recibió"); eq(f.comision, 0.06, "comisión");
+  eq(JSON.stringify(a).includes(GRUPO), false, "wallet en la respuesta");
+});
+await check("sin abono a la wallet del grupo (falta, es otra o es 0) no se muestra neto ni comisión", async () => {
+  sinNeto(liberacion(EFECTOS.slice(0, 3)));
+  sinNeto(liberacion(EFECTOS, {}, "G" + "B".repeat(55)));
+  sinNeto(liberacion(EFECTOS, {}, null));
+  sinNeto(liberacion([...EFECTOS.slice(0, 3), usdcEf("account_credited", GRUPO, "0.0000000")]));
+});
+await check("un abono en otro activo o de otro emisor no cuenta", async () => {
+  sinNeto(liberacion([...EFECTOS.slice(0, 3), { ...EFECTOS[3], asset_code: "EURC" }]));
+  sinNeto(liberacion([...EFECTOS.slice(0, 3), { ...EFECTOS[3], asset_issuer: "G" + "C".repeat(55) }]));
+});
+await check("liberación fallida, simulada o sin consultar: ni neto ni comisión", async () => {
+  const e = base({ aportes: [], hitos: [{ orden: 1, estado: "liberado", monto: 20, releaseTxHash: H3 }] });
+  sinNeto(compararAuditoria(e, { txs: { [H3]: { exitosa: false, acreditado: 0, debitado: 0 } }, saldoEscrow: null }));
+  sinNeto(compararAuditoria(e, { txs: { [H3]: "desconocido" }, saldoEscrow: null }));
+  sinNeto(liberacion(EFECTOS, { hitos: [{ orden: 1, estado: "liberado", monto: 20, releaseTxHash: "SIMULADO-TX-9" }] }));
+});
+await check("campaña en COP: se muestra el neto aunque la fila quede sin dato", async () => {
+  const f = porConcepto(liberacion(EFECTOS, { moneda: "COP", liberado: null }), "Liberación");
+  eq(f.estado, "sin_dato", "estado"); eq(f.recibioGrupo, 19.94, "recibió"); eq(f.comision, 0.06, "comisión");
+});
+await check("estimación de la comisión sin truncar y oculta en escrows simulados", async () => {
+  const { comision, neto } = estimarComision(15);
+  eq(usdcExacto(comision), "0,045 USDC", "comisión"); eq(usdcExacto(neto), "14,955 USDC", "neto");
+  eq(estimarComision(20).neto, 19.94, "neto de 20");
+  eq(tieneEscrowReal("SIMULADO-ESCROW"), false, "simulado"); eq(tieneEscrowReal(null), false, "sin escrow"); eq(tieneEscrowReal(ESCROW_REAL), true, "real");
 });
 
 for (const [ok2, n] of resultados) console.log(`${ok2 ? "OK  " : "FALLA"} ${n}`);

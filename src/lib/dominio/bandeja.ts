@@ -10,7 +10,7 @@ export async function bandejaPendientes(ex: Consulta): Promise<Pendiente[]> {
     n("SELECT count(*) AS n FROM grupo WHERE estado_habilitacion = 'listo'"),
     n("SELECT count(*) AS n FROM campana WHERE estado IN ('en_revision','corregida')"),
     n("SELECT count(*) AS n FROM campana WHERE estado = 'aprobada'"),
-    n("SELECT count(*) AS n FROM hito WHERE estado = 'evidencia_enviada'"),
+    n("SELECT count(*) AS n FROM hito h JOIN campana c ON c.id = h.campana_id WHERE h.estado = 'evidencia_enviada' AND c.estado <> 'cancelada'"),
     n(`SELECT count(*) AS n FROM hito h JOIN campana c ON c.id = h.campana_id
         WHERE h.estado = 'aprobado' AND c.estado = 'en_ejecucion' AND c.escrow_id IS NOT NULL`),
     n("SELECT count(*) AS n FROM donador WHERE estado_verificacion = 'pendiente'"),

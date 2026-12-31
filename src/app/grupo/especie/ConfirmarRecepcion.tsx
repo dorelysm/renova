@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+// El servidor vuelve a validar el tamaño.
+const MAX_BYTES = 5 * 1024 * 1024;
+
 export default function ConfirmarRecepcion({ id }: { id: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -13,6 +16,8 @@ export default function ConfirmarRecepcion({ id }: { id: string }) {
     const form = e.currentTarget;
     const datos = new FormData(form);
     datos.set("privacidad", datos.get("privacidad") ? "true" : "false");
+    const archivo = datos.get("archivo");
+    if (archivo instanceof File && archivo.size > MAX_BYTES) { setError("El archivo supera el máximo de 5 MB."); return; }
     setOcupado(true);
     try {
       const r = await fetch(`/api/especie/${id}/recepcion`, { method: "POST", body: datos });

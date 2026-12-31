@@ -1,9 +1,10 @@
 import { connection } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { grupoPorId, registrarRevocacion, selloDeGrupo } from "@/lib/dominio/habilitacion";
+import { ErrorHabilitacion, grupoPorId, registrarRevocacion, selloDeGrupo } from "@/lib/dominio/habilitacion";
 import { validarXdrFirmado } from "@/lib/dominio/habilitacion-stellar";
-import { enviarTransaccion, getIssuer } from "@/lib/stellar/sello";
+import { ErrorSello, enviarTransaccion, getIssuer } from "@/lib/stellar/sello";
+import { mensajeSeguro } from "@/lib/errores";
 
 export async function POST(req: Request) {
   await connection();
@@ -34,6 +35,6 @@ export async function POST(req: Request) {
     }
     return Response.json({ ok: true, hash: r.hash });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Error al revocar el sello." }, { status: 400 });
+    return Response.json({ error: mensajeSeguro("habilitacion/revocacion/confirmar", e, "Error al revocar el sello.", ErrorSello, ErrorHabilitacion) }, { status: 400 });
   }
 }

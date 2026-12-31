@@ -14,7 +14,7 @@ async function Contenido() {
   await connection();
   const u = await requireRole("donador");
   const lista = await listarEspecie(db(), { donadorUsuarioId: u.id });
-  const tiempos = new Map(await Promise.all(lista.map(async (d) => [d.id, await movimientos(db(), d.id, { conDetalle: true })] as const)));
+  const tiempos = new Map(await Promise.all(lista.map(async (d) => [d.id, await movimientos(db(), d.id, { detalleDe: u.id })] as const)));
   // La evidencia de recepción solo se enseña al donador cuando RS ya aceptó la entrega.
   const fotos = new Map<string, string>();
   for (const d of lista.filter((x) => x.estado === "entregada" || x.estado === "en_uso")) {

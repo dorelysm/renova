@@ -38,6 +38,7 @@ export async function datosHitoEscrow(db: Ejecutor, hitoId: string): Promise<Dat
 
 function exigirEscrowEnEjecucion(d: DatosHitoEscrow): string {
   if (!d.escrowId) throw new ErrorLiberacion("La campaña aún no tiene escrow desplegado.");
+  if (d.campanaEstado === "cancelada") throw new ErrorLiberacion("La campaña está cancelada; ya no se liberan fondos.");
   if (d.campanaEstado !== "en_ejecucion") {
     throw new ErrorLiberacion("La campaña aún no está totalmente fondeada (en ejecución); no se pueden mover fondos del escrow.");
   }
@@ -122,6 +123,44 @@ export async function registrarPaso(
   });
 }
 
+/**
+ * Deja el hash de la liberación ANTES de enviarla, con la campaña bloqueada (el mismo bloqueo que la cancelación), para
+ * poder registrarla después si la red la acepta y el guardado falla. true si es nuevo; false si es un reintento.
+ */
+export async function registrarIntentoLiberacion(db: Ejecutor, hitoId: string, txHash: string, usuarioId: string): Promise<boolean> {
+  return conTx(db, async () => {
+    const h = (await db.query("SELECT estado, campana_id FROM hito WHERE id = $1 FOR UPDATE", [hitoId])).rows[0];
+    if (h?.estado !== "aprobado") throw new ErrorLiberacion("Solo se puede liberar un hito aprobado.");
+    const c = (await db.query("SELECT estado FROM campana WHERE id = $1 FOR UPDATE", [h.campana_id])).rows[0];
+    if (c?.estado === "cancelada") throw new ErrorLiberacion("La campaña está cancelada; ya no se liberan fondos.");
+    if (c?.estado !== "en_ejecucion") throw new ErrorLiberacion("La campaña no está en ejecución; no se pueden liberar fondos.");
+    const accion = `intento_liberar:${txHash}`;
+    const r = await db.query(
+      `INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id)
+       SELECT $1, $2, 'hito', $3 WHERE NOT EXISTS (SELECT 1 FROM auditoria WHERE entidad = 'hito' AND entidad_id = $3 AND accion = $2)
+       RETURNING id`,
+      [usuarioId, accion, hitoId],
+    );
+    return r.rows.length > 0;
+  });
+}
+
+export type IntentoLiberacion = { hitoId: string; hash: string; usuarioId: string; vencido: boolean };
+
+/** Liberaciones enviadas de hitos sin registrar y sin cerrar. `vencido`: firmada hace más de 15 minutos. */
+export async function intentosLiberacion(db: Ejecutor, campanaId: string): Promise<IntentoLiberacion[]> {
+  const r = await db.query(
+    `SELECT a.entidad_id, a.usuario_id, a.accion, a.fecha < now() - interval '15 minutes' AS vencido
+       FROM auditoria a JOIN hito h ON h.id = a.entidad_id
+      WHERE a.entidad = 'hito' AND h.campana_id = $1 AND h.estado <> 'liberado' AND a.accion LIKE 'intento_liberar:%'
+        AND NOT EXISTS (SELECT 1 FROM auditoria x WHERE x.entidad = 'hito' AND x.entidad_id = a.entidad_id
+                          AND x.accion = 'cierre_intento:' || split_part(a.accion, ':', 2))
+      ORDER BY a.fecha`,
+    [campanaId],
+  );
+  return r.rows.map((f) => ({ hitoId: f.entidad_id, hash: String(f.accion).split(":")[1], usuarioId: f.usuario_id, vencido: Boolean(f.vencido) }));
+}
+
 const UNIDAD = 1e7; // stroops
 
 /**
@@ -167,7 +206,8 @@ export type ResultadoLiberacion = { yaLiberado: boolean; campanaCompletada: bool
 
 /**
  * Registra la liberación en una sola transacción: hito 'liberado' + hash + (si era el último) campaña 'completada'.
- * Idempotente: si el hito ya está liberado no cambia nada.
+ * Idempotente: si el hito ya está liberado no cambia nada. En una campaña cancelada se registra igual (la
+ * liberación ya ocurrió en la red) sin cambiar el estado de la campaña.
  */
 export async function registrarLiberacion(
   db: Ejecutor, hitoId: string, txHash: string, usuarioId: string,
@@ -179,7 +219,7 @@ export async function registrarLiberacion(
     if (h.estado === "liberado") return { yaLiberado: true, campanaCompletada: false };
     if (h.estado !== "aprobado") throw new ErrorLiberacion("Solo se puede liberar un hito aprobado.");
     const c = (await db.query("SELECT estado, presupuesto, tasa_cop_usdc FROM campana WHERE id = $1 FOR UPDATE", [h.campana_id])).rows[0];
-    if (c.estado !== "en_ejecucion") {
+    if (c.estado !== "en_ejecucion" && c.estado !== "cancelada") {
       throw new ErrorLiberacion("La campaña aún no está totalmente fondeada (en ejecución); no se pueden liberar fondos.");
     }
     await db.query("UPDATE hito SET estado = 'liberado', release_tx_hash = $2, liberado_en = now() WHERE id = $1", [hitoId, txHash]);
@@ -191,7 +231,7 @@ export async function registrarLiberacion(
       "SELECT count(*)::int AS n FROM hito WHERE campana_id = $1 AND estado <> 'liberado'", [h.campana_id],
     )).rows[0];
     let campanaCompletada = false;
-    if (Number(pend.n) === 0) {
+    if (c.estado === "en_ejecucion" && Number(pend.n) === 0) {
       await db.query("UPDATE campana SET estado = 'completada' WHERE id = $1", [h.campana_id]);
       await db.query(
         `INSERT INTO historial_estado (campana_id, estado_anterior, estado_nuevo, comentario, usuario_id)

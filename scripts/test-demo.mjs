@@ -72,7 +72,7 @@ await check("3. campaña en_revision con hitos, entregables e historial", async 
   eq((await q("SELECT count(*)::int n FROM campana WHERE titulo=$1", [TITULO]))[0].n, 1, "una campaña");
   const c = await campana();
   eq(c.estado, "en_revision", "estado");
-  eq(Number(c.meta), 1000000, "meta");
+  eq(Number(c.meta), 30, "meta (personas o unidades)");
   eq(Number(c.presupuesto), 1000000, "presupuesto");
   for (const k of ["escrow_id", "escrow_tx_hash", "publicada_en", "tasa_cop_usdc", "plazo_financiacion"]) eq(c[k], null, k);
   const h = await q("SELECT orden, monto, estado FROM hito WHERE campana_id=$1 ORDER BY orden", [c.id]);

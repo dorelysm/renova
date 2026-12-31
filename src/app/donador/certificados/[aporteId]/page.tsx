@@ -6,6 +6,8 @@ import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { certificadoDelDonador } from "@/lib/dominio/certificados";
 import { urlTx } from "@/lib/explorer";
+import EnlaceExplorer from "@/components/EnlaceExplorer";
+import { PREFIJO_SIMULADO } from "@/lib/dominio/auditoria";
 import ImprimirBoton from "@/components/habilitacion/ImprimirBoton";
 import Cargando from "@/components/Cargando";
 
@@ -35,11 +37,11 @@ async function Contenido({ params }: { params: Promise<{ aporteId: string }> }) 
           <dt className="text-slate-500">Emitido</dt><dd>{new Date(c.emitidoEn).toLocaleDateString("es-CO")} por Reciclando Sonrisas</dd>
           <dt className="text-slate-500">Red</dt><dd>Stellar testnet</dd>
         </dl>
-        <p className="mt-6 break-all text-xs text-slate-500">Verifica la transacción: {urlTx(c.txHash)}</p>
+        <p className="mt-6 break-all text-xs text-slate-500">{c.txHash.startsWith(PREFIJO_SIMULADO) ? "Dato simulado: esta transacción no existe en la red." : `Verifica la transacción: ${urlTx(c.txHash)}`}</p>
       </section>
       <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
         <ImprimirBoton />
-        <a href={urlTx(c.txHash)} target="_blank" rel="noopener noreferrer" className="text-emerald-700 underline">Ver en Stellar Expert</a>
+        <EnlaceExplorer valor={c.txHash} href={urlTx(c.txHash)} className="text-emerald-700 underline">Ver en Stellar Expert</EnlaceExplorer>
       </div>
     </main>
   );

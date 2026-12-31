@@ -1,6 +1,7 @@
 // Reintentos idempotentes del envío a Stellar (RNF-12), sin red: Horizon se simula.
 import { Account, Asset, Keypair, Operation, TransactionBuilder, BASE_FEE } from "@stellar/stellar-sdk";
 import { enviarTransaccion, NETWORK_PASSPHRASE } from "../src/lib/stellar/sello.ts";
+import { clasificarEnvio } from "../src/lib/trustless/envio.ts";
 
 const resultados = [];
 async function check(nombre, fn) {
@@ -55,6 +56,18 @@ await check("XDR inválido no toca la red", async () => {
   catch (e) { eq(e.message, "El XDR firmado no es válido.", "mensaje"); return; }
   throw new Error("debía fallar");
 });
+
+// clasificarEnvio: tabla de verdad completa [horizon, rechazoDefinitivo, reintento, esperado].
+const TABLA = [
+  ["exitosa", false, false, "enviada"], ["exitosa", false, true, "enviada"], ["exitosa", true, false, "enviada"], ["exitosa", true, true, "enviada"],
+  ["fallida", false, false, "rechazada"], ["fallida", false, true, "rechazada"], ["fallida", true, false, "rechazada"], ["fallida", true, true, "rechazada"],
+  ["no_encontrada", false, false, "incierta"], ["no_encontrada", false, true, "incierta"], ["no_encontrada", true, false, "rechazada"], ["no_encontrada", true, true, "incierta"],
+  ["desconocido", false, false, "incierta"], ["desconocido", false, true, "incierta"], ["desconocido", true, false, "incierta"], ["desconocido", true, true, "incierta"],
+];
+for (const [horizon, rechazoDefinitivo, reintento, esperado] of TABLA) {
+  await check(`clasificarEnvio ${horizon}, definitivo=${rechazoDefinitivo}, reintento=${reintento} -> ${esperado}`, async () =>
+    eq(clasificarEnvio({ horizon, rechazoDefinitivo, reintento }), esperado, "resultado"));
+}
 
 const fallos = resultados.filter(([ok]) => !ok);
 for (const [ok, n] of resultados) console.log(`${ok ? "OK  " : "FAIL"} ${n}`);

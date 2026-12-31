@@ -8,7 +8,7 @@ import { seguimientoDonaciones } from "@/lib/dominio/transparencia";
 import Cargando from "@/components/Cargando";
 
 const usdc = (n: number | null) => (n == null ? "—" : `${n.toLocaleString("es-CO", { maximumFractionDigits: 2 })} USDC`);
-const ESTADO: Record<string, string> = { publicada: "Publicada", en_ejecucion: "En ejecución", completada: "Completada" };
+const ESTADO: Record<string, string> = { publicada: "Publicada", en_ejecucion: "En ejecución", completada: "Completada", cancelada: "Cancelada" };
 const VERIF: Record<string, string> = { verificado: "Verificado", pendiente: "Pendiente", rechazado: "Rechazado" };
 
 async function Contenido() {
@@ -46,7 +46,7 @@ async function Contenido() {
         <dl className="mt-3 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-slate-200 p-4"><dt className="text-xs text-slate-500">Recibido</dt><dd className="text-xl font-semibold text-emerald-700">{usdc(s.totales.recibido)}</dd></div>
           <div className="rounded-xl border border-slate-200 p-4"><dt className="text-xs text-slate-500">Liberado</dt><dd className="text-xl font-semibold">{usdc(s.totales.liberado)}</dd></div>
-          <div className="rounded-xl border border-slate-200 p-4"><dt className="text-xs text-slate-500">Pendiente por liberar</dt><dd className="text-xl font-semibold">{usdc(s.totales.pendiente)}</dd></div>
+          <div className="rounded-xl border border-slate-200 p-4"><dt className="text-xs text-slate-500">Pendiente por liberar o trasladar</dt><dd className="text-xl font-semibold">{usdc(s.totales.pendiente)}</dd></div>
         </dl>
         {s.totales.sinTasa > 0 && <p className="mt-2 text-xs text-slate-500">{s.totales.sinTasa} campaña(s) sin tasa COP/USDC congelada no suman en liberado ni pendiente.</p>}
 

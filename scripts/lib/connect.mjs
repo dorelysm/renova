@@ -1,19 +1,14 @@
 import pg from "pg";
-
-function sslParaUrl(url) {
-  const host = new URL(url).hostname;
-  const local = host === "localhost" || host === "127.0.0.1" || host.endsWith(".railway.internal");
-  return local ? undefined : { rejectUnauthorized: false };
-}
+import { conexionDb } from "./db-ssl.mjs";
 
 // Conecta con reintentos (5 intentos, 3 s entre ellos). Devuelve un pg.Client conectado.
 export async function conectar(url, { intentos = 5, esperaMs = 3000 } = {}) {
+  const conexion = conexionDb(url);
   let ultimo;
   for (let i = 1; i <= intentos; i++) {
     const client = new pg.Client({
-      connectionString: url,
+      ...conexion,
       connectionTimeoutMillis: 10000,
-      ssl: sslParaUrl(url),
     });
     try {
       console.log(`Conectando a la base de datos (intento ${i}/${intentos})...`);

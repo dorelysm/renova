@@ -169,6 +169,56 @@ await check("clasificación: se puede cambiar y quitar al editar", async () => {
 });
 await rechaza("clasificación: la base también rechaza valores inválidos", () => pg.query("UPDATE campana SET ods='{9}' WHERE id=$1", [idc]), /check|constraint/i);
 
+// Carreras entre guardar y enviar: se inyecta un cambio "de otra petición" en un punto exacto.
+function conCarrera(cuando, inyectar, antes = false) {
+  const w = {
+    disparada: false,
+    async query(sql, params) {
+      const toca = !w.disparada && cuando.test(sql);
+      if (toca) w.disparada = true;
+      if (toca && antes) await inyectar();
+      const r = await client.query(sql, params);
+      if (toca && !antes) await inyectar();
+      return r;
+    },
+  };
+  return w;
+}
+const contenido = async (idc) => JSON.stringify([
+  (await pg.query("SELECT titulo, descripcion, meta, presupuesto FROM campana WHERE id=$1", [idc])).rows,
+  (await pg.query("SELECT descripcion FROM entregable WHERE campana_id=$1 ORDER BY id", [idc])).rows,
+  (await pg.query("SELECT id, descripcion, monto FROM hito WHERE campana_id=$1 ORDER BY orden", [idc])).rows,
+]);
+const rastro = async (idc) => (await pg.query("SELECT (SELECT count(*) FROM historial_estado WHERE campana_id=$1)::int h, (SELECT count(*) FROM auditoria WHERE entidad='campana' AND entidad_id=$1)::int a", [idc])).rows[0];
+async function falla(fn, re) {
+  try { await fn(); } catch (e) { if (!re.test(e.message)) throw new Error(`mensaje inesperado: ${e.message}`); return; }
+  throw new Error("debía fallar");
+}
+await check("carrera: si se envía mientras se guarda, no cambia el contenido ni los hitos", async () => {
+  const d = await crearBorrador(client, g.id, OK, u.id);
+  const antes = await contenido(d);
+  const w = conCarrera(/^SELECT estado FROM campana/, () => pg.query("UPDATE campana SET estado='en_revision' WHERE id=$1", [d]));
+  await falla(() => actualizarCampana(w, d, { ...OK, titulo: "Otro", entregables: ["Otro"], hitos: [{ descripcion: "z", monto: 1 }] }), /cambió de estado/);
+  if (!w.disparada) throw new Error("no se inyectó la carrera");
+  if ((await estado(d)) !== "en_revision") throw new Error("estado " + await estado(d));
+  if ((await contenido(d)) !== antes) throw new Error("el contenido cambió");
+});
+for (const [desde, hacia] of [["borrador", "subida"], ["subida", "en_revision"], ["rechazada", "corregida"]]) {
+  await check(`carrera: contenido inválido guardado justo antes de ${desde}→${hacia} no se envía`, async () => {
+    const d = await crearBorrador(client, g.id, OK, u.id);
+    await pg.query("UPDATE campana SET estado=$2 WHERE id=$1", [d, desde]);
+    const antes = await rastro(d);
+    // Antes del BEGIN: el guardado ajeno queda confirmado y no lo revierte el ROLLBACK.
+    const w = conCarrera(/^BEGIN/, () => pg.query("DELETE FROM hito WHERE campana_id=$1 AND orden=1", [d]), true);
+    await falla(() => cambiarEstado(w, d, hacia, "grupo", u.id), /faltan 500\.000 COP/);
+    if (!w.disparada) throw new Error("no se inyectó la carrera");
+    if ((await estado(d)) !== desde) throw new Error("estado " + await estado(d));
+    const n = (await pg.query("SELECT count(*)::int n FROM hito WHERE campana_id=$1", [d])).rows[0].n;
+    if (n !== 2) throw new Error("hitos " + n);
+    if (JSON.stringify(await rastro(d)) !== JSON.stringify(antes)) throw new Error("quedó historial o auditoría");
+  });
+}
+
 let fallos = 0;
 for (const [ok, n] of res) { console.log(`${ok ? "OK  " : "FAIL"} ${n}`); if (!ok) fallos++; }
 console.log(`\n${res.length - fallos}/${res.length} pruebas correctas`);

@@ -8,6 +8,11 @@ import { textoCop } from "@/lib/cop";
 import { detalleDelDonador } from "@/lib/dominio/aportes";
 import Portada from "../../Portada";
 import Cargando from "@/components/Cargando";
+import EnlaceExplorer from "@/components/EnlaceExplorer";
+import { urlTx } from "@/lib/explorer";
+import AvisoCancelacion from "@/components/AvisoCancelacion";
+import { transparenciaCampana } from "@/lib/dominio/transparencia";
+import { etiquetaHito } from "@/lib/hitos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESTADO_HITO: Record<string, string> = {
@@ -30,6 +35,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   if (!UUID.test(id)) notFound();
   const d = await detalleDelDonador(db(), u.id, id);
   if (!d) notFound();
+  const t = await transparenciaCampana(db(), id);
   const aportado = d.aportes.reduce((s, a) => s + a.monto, 0);
 
   return (
@@ -41,11 +47,13 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           <h1 className="text-2xl font-bold">{d.titulo}</h1>
           {d.descripcion && <p className="mt-2 text-slate-600">{d.descripcion}</p>}
           <p className="mt-3 text-sm text-slate-600">
-            Aportaste <span className="font-medium text-emerald-700">{monto(aportado, "USDC")}</span>{cop(aportado, d.tasa)} · meta {monto(d.meta, d.moneda)}
+            Aportaste <span className="font-medium text-emerald-700">{monto(aportado, "USDC")}</span>{cop(aportado, d.tasa)} · Monto a recaudar: {monto(d.meta, d.moneda)}
           </p>
-          {d.moneda === "COP" && <p className="mt-1 text-xs text-slate-500">Tasa COP/USDC pendiente: los montos de la meta se muestran en COP.</p>}
+          {d.moneda === "COP" && <p className="mt-1 text-xs text-slate-500">Tasa COP/USDC pendiente: el monto a recaudar y los hitos se muestran en COP.</p>}
         </div>
       </div>
+
+      {t && <AvisoCancelacion t={t} />}
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold">En qué se usó tu aporte</h2>
@@ -54,7 +62,7 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
             <li key={h.orden} className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-start justify-between gap-3">
                 <p className="font-medium">{h.orden}. {h.descripcion} <span className="font-normal text-slate-500">({monto(h.monto, d.moneda)})</span></p>
-                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs">{ESTADO_HITO[h.estado] ?? h.estado}</span>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs">{etiquetaHito(t?.estado, h.estado, ESTADO_HITO)}</span>
               </div>
               {h.atribuido > 0 && <p className="mt-1 text-sm text-emerald-700">De tu aporte: {monto(h.atribuido, "USDC")}{cop(h.atribuido, d.tasa)}</p>}
               {h.evidencias.map((e, i) => (
@@ -73,9 +81,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
           {d.aportes.map((a) => (
             <li key={a.tx_hash}>
               {new Date(a.fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota" })} · {monto(a.monto, "USDC")}{cop(a.monto, d.tasa)}{a.anonimo ? " · anónimo" : ""} ·{" "}
-              <a className="text-emerald-700 hover:underline" href={`https://stellar.expert/explorer/testnet/tx/${a.tx_hash}`} target="_blank" rel="noreferrer">
+              <EnlaceExplorer valor={a.tx_hash} href={urlTx(a.tx_hash)} className="text-emerald-700 hover:underline">
                 {a.tx_hash.slice(0, 8)}…
-              </a>
+              </EnlaceExplorer>
             </li>
           ))}
         </ul>

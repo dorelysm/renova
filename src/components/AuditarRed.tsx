@@ -73,7 +73,12 @@ export default function AuditarRed({ campanaId }: { campanaId: string }) {
                           {f.txHash && /^[0-9a-f]{64}$/i.test(f.txHash) && <> · <a className="text-emerald-700 underline" href={urlTx(f.txHash)} target="_blank" rel="noopener noreferrer">ver transacción</a></>}
                         </td>
                         <td className="py-2 pr-3">{usdc(f.enBase)}</td>
-                        <td className="py-2 pr-3">{usdc(f.enRed)}</td>
+                        <td className="py-2 pr-3">
+                          {usdc(f.enRed)}
+                          {f.recibioGrupo != null && f.comision != null && (
+                            <span className="block text-xs text-slate-600">recibió el grupo {usdc(f.recibioGrupo)} · comisión {usdc(f.comision)}</span>
+                          )}
+                        </td>
                         <td className="py-2"><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ETIQUETA[f.estado].clase}`}>{ETIQUETA[f.estado].texto}</span></td>
                       </tr>
                     ))}

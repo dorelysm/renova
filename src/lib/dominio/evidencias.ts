@@ -5,6 +5,7 @@ import type { Ejecutor } from "./campanas";
 export class ErrorDominio extends Error {}
 
 export const MAX_BYTES = 5 * 1024 * 1024;
+export const MAX_PENDIENTES = 50;
 export const ESTADOS_CAMPANA_EVIDENCIA = ["aprobada", "publicada", "en_ejecucion"];
 
 export type TipoArchivo = { mime: string; ext: string };
@@ -45,6 +46,8 @@ export async function verificarHitoSubible(db: Ejecutor, hitoId: string, usuario
   if (!r) throw new ErrorDominio("Hito no encontrado.");
   if (!ESTADOS_CAMPANA_EVIDENCIA.includes(r.campana_estado)) throw new ErrorDominio("La campaña aún no admite evidencias.");
   if (!["pendiente", "evidencia_enviada"].includes(r.hito_estado)) throw new ErrorDominio("Este hito ya fue aprobado; no admite más evidencia.");
+  const n = (await db.query("SELECT count(*)::int AS n FROM evidencia WHERE hito_id = $1 AND estado = 'enviada'", [hitoId])).rows[0].n;
+  if (n >= MAX_PENDIENTES) throw new ErrorDominio(`Este hito ya tiene ${MAX_PENDIENTES} archivos en revisión. Espera a que la fundación los revise.`);
   return { campanaId: r.campana_id };
 }
 
@@ -77,6 +80,8 @@ export async function registrarEvidencia(db: Ejecutor, i: NuevaEvidencia): Promi
   if (desc.length > 2000) throw new ErrorDominio("La descripción es demasiado larga.");
   return conTx(db, async () => {
     await db.query("SELECT id FROM hito WHERE id = $1 FOR UPDATE", [i.hitoId]);
+    // Frena una cancelación simultánea (mismo orden de bloqueo que la liberación: hito y luego campaña).
+    await db.query("SELECT c.id FROM campana c JOIN hito h ON h.campana_id = c.id WHERE h.id = $1 FOR SHARE OF c", [i.hitoId]);
     await verificarHitoSubible(db, i.hitoId, i.usuarioId);
     const ev = (await db.query(
       `INSERT INTO evidencia (hito_id, archivo_key, sha256, descripcion, cumple_privacidad)
@@ -92,22 +97,41 @@ export async function alAprobarHito(hitoId: string): Promise<void> {
   void hitoId; // El hito queda 'aprobado'; RS lo libera desde /rs/evidencias (componente LiberarHito).
 }
 
-/** RS aprueba o rechaza la evidencia pendiente de un hito. Rechazar exige comentario. */
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const MAX_VISTAS = 500;
+const RECARGA = "La lista de evidencias cambió. Recarga la página y revísala de nuevo.";
+
+/** Valida (entrada no confiable) los ids de los archivos que RS vio. */
+function idsVistos(v: unknown): string[] {
+  const ids = Array.isArray(v) && v.length <= MAX_VISTAS ? v.map((x) => (typeof x === "string" ? x.toLowerCase() : "")) : [];
+  if (!ids.length || !ids.every((x) => RE_UUID.test(x)) || new Set(ids).size !== ids.length) throw new ErrorDominio(RECARGA);
+  return ids;
+}
+
+/**
+ * RS aprueba o rechaza la evidencia pendiente de un hito. Rechazar exige comentario.
+ * `vistas` son los ids mostrados a RS: si no coinciden con los pendientes, no cambia nada.
+ */
 export async function revisarHito(
-  db: Ejecutor, hitoId: string, decision: "aprobar" | "rechazar", revisorId: string, comentario?: string,
+  db: Ejecutor, hitoId: string, decision: "aprobar" | "rechazar", revisorId: string, vistas: unknown, comentario?: string,
 ): Promise<void> {
   const motivo = comentario?.trim() ?? "";
   if (decision === "rechazar" && !motivo) throw new ErrorDominio("El motivo del rechazo es obligatorio.");
+  const ids = idsVistos(vistas);
   await conTx(db, async () => {
     const h = (await db.query("SELECT estado FROM hito WHERE id = $1 FOR UPDATE", [hitoId])).rows[0];
     if (!h) throw new ErrorDominio("Hito no encontrado.");
+    const c = (await db.query("SELECT c.estado FROM campana c JOIN hito h ON h.campana_id = c.id WHERE h.id = $1 FOR SHARE OF c", [hitoId])).rows[0];
+    if (c?.estado === "cancelada") throw new ErrorDominio("La campaña está cancelada; ya no se revisan evidencias.");
     if (h.estado !== "evidencia_enviada") throw new ErrorDominio("El hito no tiene evidencia pendiente de revisión.");
+    const pendientes = (await db.query("SELECT id FROM evidencia WHERE hito_id=$1 AND estado='enviada'", [hitoId])).rows;
+    if (pendientes.length !== ids.length || !pendientes.every((e) => ids.includes(e.id))) throw new ErrorDominio(RECARGA);
     if (decision === "aprobar") {
-      await db.query("UPDATE evidencia SET estado='aprobada', revisor_id=$2 WHERE hito_id=$1 AND estado='enviada'", [hitoId, revisorId]);
+      await db.query("UPDATE evidencia SET estado='aprobada', revisor_id=$2 WHERE hito_id=$1 AND estado='enviada' AND id = ANY($3::uuid[])", [hitoId, revisorId, ids]);
       await db.query("UPDATE hito SET estado='aprobado', aprobado_por=$2 WHERE id=$1", [hitoId, revisorId]);
       await db.query("INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id) VALUES ($1, 'evidencia:aprobada', 'hito', $2)", [revisorId, hitoId]);
     } else {
-      await db.query("UPDATE evidencia SET estado='rechazada', motivo_rechazo=$3, revisor_id=$2 WHERE hito_id=$1 AND estado='enviada'", [hitoId, revisorId, motivo]);
+      await db.query("UPDATE evidencia SET estado='rechazada', motivo_rechazo=$3, revisor_id=$2 WHERE hito_id=$1 AND estado='enviada' AND id = ANY($4::uuid[])", [hitoId, revisorId, motivo, ids]);
       await db.query("UPDATE hito SET estado='pendiente' WHERE id=$1", [hitoId]);
       await db.query("INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id) VALUES ($1, 'evidencia:rechazada', 'hito', $2)", [revisorId, hitoId]);
     }

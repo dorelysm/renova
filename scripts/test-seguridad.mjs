@@ -60,10 +60,36 @@ await check("revocar sesiones sube token_version solo del usuario indicado", asy
   eq(await v(a), 2, "subió dos veces");
   eq(await v(b), 0, "el otro no cambia");
 });
-await check("ipDe toma la primera IP de x-forwarded-for", async () => {
-  eq(ipDe(cab({ "x-forwarded-for": "203.0.113.5, 10.0.0.2" })), "203.0.113.5", "xff");
-  eq(ipDe(cab({ "x-real-ip": "198.51.100.7" })), "198.51.100.7", "x-real-ip");
-  eq(ipDe(cab({})), "desconocida", "sin datos");
+await check("ipDe en Railway: usa X-Real-IP (IPv4 e IPv6) e ignora un x-forwarded-for falsificado", async () => {
+  for (const ip of ["198.51.100.7", "2001:db8::1"]) {
+    eq(ipDe(cab({ "x-forwarded-for": "203.0.113.5, 10.0.0.2", "x-real-ip": ip }), true), ip, ip);
+    eq(ipDe(cab({ "x-real-ip": ` ${ip} ` }), true), ip, `con espacios ${ip}`);
+  }
+});
+await check("ipDe en Railway: sin X-Real-IP válido devuelve desconocida", async () => {
+  eq(ipDe(cab({ "x-forwarded-for": "203.0.113.5" }), true), "desconocida", "solo xff");
+  eq(ipDe(cab({}), true), "desconocida", "sin cabeceras");
+  for (const v of ["", "no-es-ip", "999.1.1.1", "198.51.100.7, 10.0.0.2", "198.51.100.7:443", "1".repeat(5000)]) {
+    eq(ipDe(cab({ "x-real-ip": v, "x-forwarded-for": "203.0.113.5" }), true), "desconocida", `inválida ${v.slice(0, 30)}`);
+  }
+});
+await check("ipDe fuera de Railway no confía en ninguna cabecera", async () => {
+  eq(ipDe(cab({ "x-forwarded-for": "203.0.113.5", "x-real-ip": "198.51.100.7" }), false), "desconocida", "ambas");
+});
+await check("ipDe: el valor por defecto sigue a RAILWAY_PROJECT_ID", async () => {
+  const antes = process.env.RAILWAY_PROJECT_ID;
+  const h = cab({ "x-real-ip": "198.51.100.7" });
+  try {
+    delete process.env.RAILWAY_PROJECT_ID;
+    eq(ipDe(h), "desconocida", "sin variable");
+    process.env.RAILWAY_PROJECT_ID = "";
+    eq(ipDe(h), "desconocida", "variable vacía");
+    process.env.RAILWAY_PROJECT_ID = "proyecto-de-prueba";
+    eq(ipDe(h), "198.51.100.7", "con variable");
+  } finally {
+    if (antes === undefined) delete process.env.RAILWAY_PROJECT_ID;
+    else process.env.RAILWAY_PROJECT_ID = antes;
+  }
 });
 await check("POST: exige JSON y rechaza un Origin de otro sitio", async () => {
   const json = { "content-type": "application/json", host: "renova.app" };

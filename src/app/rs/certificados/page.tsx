@@ -6,6 +6,7 @@ import { aportesSinCertificado } from "@/lib/dominio/certificados";
 import { urlTx } from "@/lib/explorer";
 import EmitirCertificado from "./AccionesCertificado";
 import Cargando from "@/components/Cargando";
+import EnlaceExplorer from "@/components/EnlaceExplorer";
 
 async function Contenido() {
   await connection();
@@ -21,7 +22,7 @@ async function Contenido() {
           <li key={a.aporteId} className="rounded-xl border border-slate-200 p-5">
             <p className="font-semibold">{a.campana}</p>
             <p className="text-sm text-slate-600">{a.donador} · {a.monto.toLocaleString("es-CO", { maximumFractionDigits: 7 })} USDC · {new Date(a.fecha).toLocaleDateString("es-CO")}</p>
-            <a className="break-all font-mono text-xs text-emerald-700 underline" href={urlTx(a.txHash)} target="_blank" rel="noopener noreferrer">{a.txHash}</a>
+            <EnlaceExplorer valor={a.txHash} href={urlTx(a.txHash)} className="break-all font-mono text-xs text-emerald-700 underline">{a.txHash}</EnlaceExplorer>
             <div className="mt-3"><EmitirCertificado aporteId={a.aporteId} /></div>
           </li>
         ))}
