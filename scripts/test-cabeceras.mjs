@@ -1,4 +1,5 @@
 // CSP de las páginas (origen del bucket igual que las URL firmadas) y mensajes de error al cliente.
+import { readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -68,9 +69,66 @@ await check("proxy: página pública pasa con CSP", async () => {
   eq(r.headers.get("x-middleware-next"), "1", "sigue");
   eq(r.headers.get("content-security-policy").startsWith("default-src 'self'"), true, "CSP");
 });
-await check("proxy: /api queda fuera del matcher y las páginas dentro", async () => {
-  for (const url of ["/api", "/api/imagenes", "/api/evidencias/subir"]) eq(coincide({ config, url }), false, url);
-  for (const url of ["/", "/verificar", "/grupo", "/grupo/x.png"]) eq(coincide({ config, url }), true, url);
+const SUBIDAS = ["/api/evidencias/subir", "/api/imagenes", "/api/especie/abc/recepcion"];
+await check("proxy: matcher cubre páginas y /api salvo las tres subidas", async () => {
+  for (const url of SUBIDAS.flatMap((u) => [u, `${u}/`])) eq(coincide({ config, url }), false, url);
+  for (const url of [
+    "/", "/verificar", "/grupo", "/grupo/x.png", "/api", "/api/auth/logout", "/api/campanas/guardar",
+    "/api/imagenes/x", "/api/imagenes-x", "/api/evidencias/subir/x", "/api/evidencias/subirx",
+    "/api/especie/abc", "/api/especie/abc/recepcion/x", "/api/especie/a/b/recepcion",
+  ]) eq(coincide({ config, url }), true, url);
+});
+
+const HOST = "renova.test";
+const pedir = (method, cabeceras = {}, ruta = "/api/campanas/publicar") =>
+  proxy(new NextRequest(`http://${HOST}${ruta}`, { method, headers: { host: HOST, ...cabeceras } }));
+const pasa = (r, m) => { eq(r.status, 200, `${m} estado`); eq(r.headers.get("x-middleware-next"), "1", `${m} sigue`); };
+const rechaza = async (r, m) => {
+  eq(r.status, 403, `${m} estado`);
+  eq(r.headers.get("x-middleware-next"), null, `${m} no sigue`);
+  eq(typeof (await r.json()).error, "string", `${m} error`);
+};
+const MUTANTES = ["POST", "PUT", "PATCH", "DELETE"];
+
+await check("proxy: escritura en /api con Origin ajeno, null o inválido => 403", async () => {
+  for (const method of MUTANTES) {
+    for (const origin of ["https://malo.test", "http://sub.renova.test", "http://renova.test:8080", "null", "basura"]) {
+      await rechaza(await pedir(method, { origin }), `${method} ${origin}`);
+    }
+  }
+  await rechaza(await pedir("POST", { origin: "https://malo.test" }, "/API/campanas/publicar"), "mayúsculas");
+});
+await check("proxy: escritura en /api del mismo host o sin Origin pasa (sin exigir JSON)", async () => {
+  for (const method of MUTANTES) {
+    pasa(await pedir(method, { origin: `http://${HOST}` }), `${method} mismo host`);
+    pasa(await pedir(method), `${method} sin Origin`);
+    pasa(await pedir(method, { origin: "https://publico.test", "x-forwarded-host": "publico.test" }), `${method} reenviado`);
+  }
+});
+await check("proxy: GET/HEAD/OPTIONS en /api pasan aunque el Origin sea ajeno", async () => {
+  for (const method of ["GET", "HEAD", "OPTIONS"]) pasa(await pedir(method, { origin: "https://malo.test" }), method);
+});
+
+await check("proxy: escritura ajena => 403 también con la ruta codificada o fuera de /api", async () => {
+  for (const ruta of ["/%61pi/campanas/publicar", "/verificar", "/grupo/campanas"]) {
+    eq(coincide({ config, url: ruta }), true, ruta);
+    await rechaza(await pedir("POST", { origin: "https://malo.test" }, ruta), ruta);
+  }
+});
+
+// Lo que el matcher excluya tiene que comprobar el origen por su cuenta.
+await check("rutas fuera del matcher: son las tres de subida y llaman a solicitudPostValida", async () => {
+  const api = new URL("../src/app/api/", import.meta.url);
+  const excluidas = readdirSync(api, { recursive: true })
+    .map((f) => f.replaceAll("\\", "/"))
+    .filter((f) => /(^|\/)route\.[jt]sx?$/.test(f))
+    .map((f) => ({ archivo: f, url: `/api/${f.replace(/\/?route\.\w+$/, "").replace(/\[[^\]]+\]/g, "abc")}` }))
+    .filter(({ url }) => !coincide({ config, url }));
+  eq(excluidas.map((r) => r.url).sort().join(), [...SUBIDAS].sort().join(), "excluidas");
+  for (const { archivo } of excluidas) {
+    const codigo = readFileSync(new URL(archivo, api), "utf8");
+    eq(/if \(!solicitudPostValida\(/.test(codigo), true, `${archivo} comprueba el origen`);
+  }
 });
 
 for (const [ok, nombre] of resultados) console.log(ok ? "OK  " : "FALLA", nombre);

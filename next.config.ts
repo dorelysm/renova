@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Tope del cuerpo que el proxy guarda en memoria. Las rutas de subida quedan fuera de su matcher.
+  experimental: { proxyClientMaxBodySize: "1mb" },
   headers: async () => [{ source: "/:path*", headers: CABECERAS }],
   turbopack: {
     rules: {
